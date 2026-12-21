@@ -1,0 +1,415 @@
+// PixiJS (WebGL) renderer — browser port of render.py.
+// World container holds star/civ sprites in light-year coordinates; the
+// camera transform (pan/zoom) is applied to that container. Screen-fixed
+// elements (star dots, colony glows, ruins) rescale on zoom so they keep a
+// constant on-screen size; physical elements (nebulae, territory splats,
+// radio bubbles) live in world units and scale naturally.
+import {
+  Application, Container, Sprite, Texture, Graphics,
+} from "../vendor/pixi.min.js";
+import { GALAXY_R, C_LY_PER_MYR, radioWindow } from "./params.js";
+
+const BG = 0x06060e;
+
+// ---------------------------------------------------------------- textures
+function canvasTexture(size, draw) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  return Texture.from(c);
+}
+
+export function dotTexture(radius, core = 0.5, alpha = 1) {
+  return canvasTexture(radius * 2 + 2, (ctx, s) => {
+    const c = s / 2;
+    for (let i = radius + 1; i >= 1; i--) {
+      const t = i / (radius + 1);
+      const a = t <= core ? alpha
+        : alpha * Math.pow(1 - (t - core) / (1 - core), 1.4);
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.beginPath();
+      ctx.arc(c, c, i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function glowTexture(radius) {
+  return canvasTexture(radius * 2, (ctx, s) => {
+    const c = s / 2;
+    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+    g.addColorStop(0, "rgba(255,255,255,0.85)");
+    g.addColorStop(0.4, "rgba(255,255,255,0.30)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+}
+
+function blobTexture() {
+  return canvasTexture(64, (ctx, s) => {
+    const c = s / 2;
+    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+    g.addColorStop(0, "rgba(255,255,255,0.9)");
+    g.addColorStop(0.6, "rgba(255,255,255,0.35)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+}
+
+function ringTexture() {
+  return canvasTexture(64, (ctx, s) => {
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}
+
+// ------------------------------------------------------------- civ colours
+const civColors = new Map();
+export function civColor(cid) {
+  if (!civColors.has(cid)) {
+    const hue = ((cid * 137.508) % 360) * 255 / 360;
+    // HSV(hue, 0.6, 1) -> rgb int
+    const i = Math.floor(hue / 255 * 6) % 6;
+    const f = hue / 255 * 6 - Math.floor(hue / 255 * 6);
+    const q = 255 * (1 - f), t = 255 * f;
+    let r, g, b;
+    switch (i) {
+      case 0: r = 255; g = t; b = 0; break;
+      case 1: r = q; g = 255; b = 0; break;
+      case 2: r = 0; g = 255; b = t; break;
+      case 3: r = 0; g = q; b = 255; break;
+      case 4: r = t; g = 0; b = 255; break;
+      default: r = 255; g = 0; b = q; break;
+    }
+    // desaturate toward white a bit (s=0.6, v=1)
+    const w = 255 * 0.4;
+    r = Math.round(r * 0.6 + w * 0.4);
+    g = Math.round(g * 0.6 + w * 0.4);
+    b = Math.round(b * 0.6 + w * 0.4);
+    civColors.set(cid, (r << 16) | (g << 8) | b);
+  }
+  return civColors.get(cid);
+}
+
+// ------------------------------------------------------------------- view
+export class View {
+  constructor(host, sim) {
+    this.sim = sim;
+    this.camX = 0;
+    this.camY = 0;
+    this.scale = 0.008;      // px per ly
+    this.selected = null;
+    this.onSelect = null;
+    this._pulse = 1;
+    this._starSprites = [];
+    this._colonySprites = [];
+    this._ruinSprites = [];
+    this._bubbles = [];
+    this._links = null;
+    this._build();
+  }
+
+  async init() {
+    this.app = new Application();
+    await this.app.init({
+      background: BG,
+      resizeTo: document.getElementById("stage"),
+      antialias: true,
+      autoDensity: true,
+      resolution: window.devicePixelRatio || 1,
+    });
+    document.getElementById("stage").appendChild(this.app.canvas);
+    this.app.stage.addChild(this.world);
+    this.vw = this.app.screen.width;
+    this.vh = this.app.screen.height;
+    this._fit();
+    return this;
+  }
+
+  _build() {
+    const sim = this.sim;
+    this.world = new Container();
+    this.nebulaLayer = new Container();
+    this.terrLayer = new Container();
+    this.starLayer = new Container();
+    this.ruinLayer = new Container();
+    this.colonyLayer = new Container();
+    this.bubbleLayer = new Container();
+    this.linkLayer = new Container();
+    this.world.addChild(this.nebulaLayer, this.terrLayer, this.starLayer,
+      this.ruinLayer, this.colonyLayer, this.bubbleLayer, this.linkLayer);
+
+    // textures (screen-fixed sprites use small px radii)
+    this.texDot1 = dotTexture(2, 0.5);
+    this.texDot2 = dotTexture(3, 0.5);
+    this.texGlow = glowTexture(16);
+    this.texHalo = dotTexture(6, 0.15, 0.30);
+    this.texBlob = blobTexture();
+    this.texRing = ringTexture();
+
+    // nebulae (physical size, world units)
+    const rngN = (() => { // fixed seed, stable across runs
+      let s = 12345 >>> 0;
+      return () => {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })();
+    const gauss = () => {
+      let u = 0, v = 0;
+      while (u === 0) u = rngN();
+      while (v === 0) v = rngN();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    };
+    for (let i = 0; i < 240; i++) {
+      const r = 4000 + rngN() * (GALAXY_R - 4000);
+      const arm = rngN() < 0.5 ? 0 : 1;
+      const theta = arm * Math.PI + 1.6 * Math.log(Math.max(r, 500) / 500)
+        + gauss() * 0.16 + gauss() * 0.05;
+      const x = r * Math.cos(theta), y = r * Math.sin(theta);
+      const rad = 900 + rngN() * 1700;
+      const sp = new Sprite(this.texBlob);
+      sp.anchor.set(0.5);
+      sp.position.set(x, y);
+      sp.width = sp.height = rad * 2;
+      sp.tint = rngN() < 0.5 ? 0xff6e96 : 0x6e96ff;
+      sp.alpha = rngN() < 0.5 ? 0.09 : 0.07;
+      this.nebulaLayer.addChild(sp);
+    }
+
+    // star sprites (screen-fixed px via rescale on zoom)
+    for (const s of sim.stars) {
+      const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
+      sp.anchor.set(0.5);
+      sp.position.set(s.x, s.y);
+      sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
+      sp.alpha = s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35;
+      sp._lastAlive = s.alive;
+      sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
+      this.starLayer.addChild(sp);
+      this._starSprites.push(sp);
+    }
+    this._applyScale();
+  }
+
+  _fit() {
+    this.scale = Math.min(this.vw, this.vh) * 0.92 / (2 * GALAXY_R);
+    this.camX = 0; this.camY = 0;
+    this._applyCamera();
+  }
+
+  _applyCamera() {
+    const w = this.world;
+    w.scale.set(this.scale, -this.scale);
+    w.position.set(this.vw / 2 - this.camX * this.scale,
+                   this.vh / 2 + this.camY * this.scale);
+    this._applyScale();
+  }
+
+  // screen-fixed sprite sizes in world units
+  _applyScale() {
+    for (const sp of this._starSprites) {
+      const w = sp._px / this.scale;
+      sp.width = sp.height = w;
+    }
+    this._syncDynamic(true);
+  }
+
+  _syncDynamic(force, nowMs = 0) {
+    const sim = this.sim;
+    // ongoing star formation: give newborn stars sprites, dim the dead
+    if (this._starSprites.length < sim.stars.length) {
+      for (let i = this._starSprites.length; i < sim.stars.length; i++) {
+        const s = sim.stars[i];
+        const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
+        sp.anchor.set(0.5);
+        sp.position.set(s.x, s.y);
+        sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
+        sp.alpha = Math.min(1, 0.7 * s.bright + 0.3);
+        sp._lastAlive = s.alive;
+        sp._px = s.mass >= 2.5 ? 5 : 3;
+        sp.width = sp.height = sp._px / this.scale;
+        this.starLayer.addChild(sp);
+        this._starSprites.push(sp);
+      }
+    }
+    for (let i = 0; i < this._starSprites.length; i++) {
+      const sp = this._starSprites[i], s = sim.stars[i];
+      if (sp._lastAlive !== s.alive) {
+        sp._lastAlive = s.alive;
+        sp.alpha = s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35;
+      }
+    }
+    // colonies + ruins: rebuild sprite lists when claimed set changes,
+    // throttled so high time-warp does not rebuild the layer every frame
+    const due = force || nowMs - (this._lastTerr || -1e9) > 150;
+    if (due && (force || this._terrSig !== this._sig())) {
+      this._lastTerr = nowMs;
+      this._terrSig = this._sig();
+      this.colonyLayer.removeChildren();
+      this.ruinLayer.removeChildren();
+      this.terrLayer.removeChildren();
+      this._colonySprites = [];
+      this._ruinSprites = [];
+      for (const s of sim.stars) {
+        if (s.civ < 0) continue;
+        const col = civColor(s.civ);
+        if (s.ruin) {
+          const sp = new Sprite(this.texDot1);
+          sp.anchor.set(0.5);
+          sp.position.set(s.x, s.y);
+          sp.tint = col;
+          sp.alpha = 0.55;
+          sp._px = 4;
+          this.ruinLayer.addChild(sp);
+          this._ruinSprites.push(sp);
+        } else if (s.colony) {
+          const glow = new Sprite(this.texGlow);
+          glow.anchor.set(0.5);
+          glow.position.set(s.x, s.y);
+          glow.tint = col;
+          glow.alpha = 0.55;
+          glow._px = 14;
+          const core = new Sprite(this.texDot1);
+          core.anchor.set(0.5);
+          core.position.set(s.x, s.y);
+          core.tint = col;
+          core._px = 4;
+          const terr = new Sprite(this.texBlob);
+          terr.anchor.set(0.5);
+          terr.position.set(s.x, s.y);
+          terr.tint = col;
+          terr.alpha = 0.05;
+          terr.width = terr.height = 2400;  // physical splat
+          this.terrLayer.addChild(terr);
+          this.colonyLayer.addChild(glow, core);
+          this._colonySprites.push([glow, core]);
+        }
+      }
+      this._applySpritePx(this._colonySprites.flat());
+      this._applySpritePx(this._ruinSprites);
+    }
+    // screen-fixed sizes
+    for (const [glow, core] of this._colonySprites) {
+      glow.width = glow.height = (glow._px * this._pulse) / this.scale;
+      core.width = core.height = core._px / this.scale;
+    }
+    for (const sp of this._ruinSprites) {
+      sp.width = sp.height = sp._px / this.scale;
+    }
+    // rings + chain links are cheap to redraw but not every frame
+    if (nowMs - (this._lastFx || -1e9) > 150) {
+      this._lastFx = nowMs;
+      this._drawBubbles();
+      this._drawLinks();
+    }
+  }
+
+  _sig() {
+    return this.sim.nClaimed + ":" + this.sim.nRuins;
+  }
+
+  _applySpritePx(list) {
+    for (const sp of list) {
+      if (sp._px) sp.width = sp.height = sp._px / this.scale;
+    }
+  }
+
+  _drawBubbles() {
+    const sim = this.sim;
+    this.bubbleLayer.removeChildren();
+    this._bubbles = [];
+    if (sim.params.fc <= 0) return;
+    const win = radioWindow(sim.params);
+    for (const civ of sim.civs) {
+      if (!civ.alive || civ.age > win) continue;
+      const rLy = civ.age * C_LY_PER_MYR;
+      if (rLy < 50) continue;
+      const h = sim.stars[civ.home];
+      const sp = new Sprite(this.texRing);
+      sp.anchor.set(0.5);
+      sp.position.set(h.x, h.y);
+      sp.tint = 0xbeD7ff;
+      sp.alpha = 0.35;
+      sp.width = sp.height = rLy * 2;
+      this.bubbleLayer.addChild(sp);
+      this._bubbles.push(sp);
+    }
+  }
+
+  _drawLinks() {
+    this.linkLayer.removeChildren();
+    this._links = null;
+    if (this.selected === null) return;
+    const s = this.sim.stars[this.selected];
+    if (s.civ < 0) return;
+    const civ = this.sim.civs[s.civ];
+    if (civ.colonies.length < 2) return;
+    const g = new Graphics();
+    const col = civColor(s.civ);
+    const lw = 1.5 / this.scale;
+    g.moveTo(this.sim.stars[civ.colonies[0]].x, this.sim.stars[civ.colonies[0]].y);
+    for (let i = 1; i < civ.colonies.length; i++) {
+      g.lineTo(this.sim.stars[civ.colonies[i]].x, this.sim.stars[civ.colonies[i]].y);
+    }
+    g.stroke({ width: lw, color: col, alpha: 0.35 });
+    this.linkLayer.addChild(g);
+    this._links = g;
+  }
+
+  // ---------------------------------------------------------------- update
+  update(sim, timeMs) {
+    this.vw = this.app.screen.width;
+    this.vh = this.app.screen.height;
+    this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
+    this._syncDynamic(false, timeMs);
+    if (this.sim.time >= 10000) { /* survey complete banner handled in HUD */ }
+  }
+
+  // ----------------------------------------------------------------- input
+  screenToWorld(sx, sy) {
+    return [(sx - this.vw / 2) / this.scale + this.camX,
+            this.camY - (sy - this.vh / 2) / this.scale];
+  }
+
+  zoomAt(factor, sx, sy) {
+    const [wx, wy] = this.screenToWorld(sx, sy);
+    const ns = Math.min(Math.max(this.scale * factor, this._minScale()), this._maxScale());
+    if (ns === this.scale) return;
+    this.scale = ns;
+    this.camX = wx - (sx - this.vw / 2) / this.scale;
+    this.camY = wy + (sy - this.vh / 2) / this.scale;
+    this._applyCamera();
+  }
+
+  _minScale() { return Math.min(this.vw, this.vh) * 0.92 / (2 * GALAXY_R) * 0.6; }
+  _maxScale() { return 1.2; }
+
+  pan(dxPx, dyPx) {
+    this.camX -= dxPx / this.scale;
+    this.camY += dyPx / this.scale;
+    this._applyCamera();
+  }
+
+  pick(sx, sy) {
+    const [wx, wy] = this.screenToWorld(sx, sy);
+    let best = null, bd = 16 / this.scale;
+    for (const s of this.sim.stars) {
+      const d = Math.hypot(s.x - wx, s.y - wy);
+      if (d < bd) { bd = d; best = s.idx; }
+    }
+    return best;
+  }
+
+  tourStep() {
+    // handled by main loop using camX/camY/zoomAt
+  }
+}

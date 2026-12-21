@@ -1,0 +1,209 @@
+// Boot, input handling, main loop, cinematic tour, synth audio.
+import { Simulation } from "./sim.js";
+import { defaultParams, T_END } from "./params.js";
+import { applyPreset, PRESET_ORDER } from "./presets.js";
+import { UI } from "./ui.js";
+import { View } from "./render.js";
+
+// ------------------------------------------------------------ synth audio
+class Snd {
+  constructor() {
+    this.ok = false;
+    this.muted = false;
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+      // ambient drone
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine"; o.frequency.value = 55;
+      g.gain.value = 0.035;
+      o.connect(g); g.connect(this.master);
+      o.start();
+      const o2 = this.ctx.createOscillator();
+      const g2 = this.ctx.createGain();
+      o2.type = "sine"; o2.frequency.value = 82.5;
+      g2.gain.value = 0.02;
+      o2.connect(g2); g2.connect(this.master);
+      o2.start();
+      this.ok = true;
+    } catch (e) {
+      this.ok = false;
+    }
+  }
+  _blip(freq, dur, vol, type = "sine") {
+    if (!this.ok || this.muted) return;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + dur);
+    o.connect(g); g.connect(this.master);
+    o.start();
+    o.stop(this.ctx.currentTime + dur);
+  }
+  resume() {
+    // browsers create AudioContexts suspended; a user gesture must resume them
+    if (this.ok && this.ctx.state === "suspended") this.ctx.resume();
+  }
+  ping() { this._blip(880, 0.22, 0.20); }
+  thud() { this._blip(110, 0.55, 0.26); }
+  blip() { this._blip(440, 0.10, 0.13, "triangle"); }
+  toggle() {
+    this.muted = !this.muted;
+    if (this.ok) this.master.gain.value = this.muted ? 0 : 0.5;
+    return this.muted;
+  }
+}
+
+// ------------------------------------------------------------------- boot
+const params = defaultParams();
+const sim = new Simulation(params);
+const snd = new Snd();
+document.addEventListener("pointerdown", () => snd.resume(), { once: true });
+document.addEventListener("keydown", () => snd.resume(), { once: true });
+
+const view = new View(null, sim);
+await view.init();
+
+const ui = new UI(document.getElementById("hud"), sim, {
+  preset(name) {
+    sim.params = applyPreset(sim.params, name);
+    sim.reset();
+    view.selected = null;
+    ui.syncSliders();
+    ui.setActivePreset(name);
+  },
+  reset() { sim.reset(); view.selected = null; },
+  reseed() { sim.reset(Math.floor(Math.random() * 1e9)); view.selected = null; },
+  play() { ui.playing = !ui.playing; },
+  tour() { tour = !tour; tourTarget = null; tourHold = 0; },
+  mute() { snd.toggle(); },
+  param() { /* fp applies on reset; others live */ },
+});
+
+// ------------------------------------------------------------------ input
+const stage = document.getElementById("stage");
+let dragging = false, dragStart = null, moved = false;
+
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.pow(1.25, (e.deltaY < 0 ? 1 : -1));
+  view.zoomAt(f, e.clientX, e.clientY);
+}, { passive: false });
+
+stage.addEventListener("pointerdown", e => {
+  dragging = true; dragStart = [e.clientX, e.clientY]; moved = false;
+  tour = false;
+  try { stage.setPointerCapture(e.pointerId); } catch (err) { /* synthetic ptr */ }
+});
+stage.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const dx = e.clientX - dragStart[0], dy = e.clientY - dragStart[1];
+  if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+  if (moved) { view.pan(dx, dy); dragStart = [e.clientX, e.clientY]; }
+});
+stage.addEventListener("pointerup", e => {
+  dragging = false;
+  if (!moved) {
+    view.selected = view.pick(e.clientX, e.clientY);
+    ui.setDossier(view.selected === null ? null : sim.stars[view.selected]);
+  }
+});
+
+window.addEventListener("keydown", e => {
+  if (e.key === " ") { ui.playing = !ui.playing; e.preventDefault(); }
+  else if (e.key === "t") { tour = !tour; tourTarget = null; tourHold = 0; }
+  else if (e.key === "m") { snd.toggle(); }
+  else if (e.key === "r") { sim.reset(); view.selected = null; }
+  else if (e.key === "n") { sim.reset(Math.floor(Math.random() * 1e9)); view.selected = null; }
+  else if (e.key === "+" || e.key === "=") ui.speedIdx = Math.min(3, ui.speedIdx + 1);
+  else if (e.key === "-") ui.speedIdx = Math.max(0, ui.speedIdx - 1);
+  else if (e.key === "0") { view.camX = 0; view.camY = 0; view._fit(); }
+  else if (e.key === "[") view.zoomAt(1 / 1.25, view.vw / 2, view.vh / 2);
+  else if (e.key === "]") view.zoomAt(1.25, view.vw / 2, view.vh / 2);
+  else if (e.key >= "1" && e.key <= "7") {
+    const name = PRESET_ORDER[+e.key - 1];
+    if (name) {
+      sim.params = applyPreset(sim.params, name);
+      sim.reset();
+      view.selected = null;
+      ui.syncSliders();
+      ui.setActivePreset(name);
+    }
+  }
+});
+
+// ------------------------------------------------------------- tour state
+let tour = false, tourTarget = null, tourHold = 0;
+let seenSeq = 0;
+
+// ------------------------------------------------------------------- loop
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtMs = now - last;
+  last = now;
+
+  if (ui.playing && sim.time < T_END) {
+    // adaptive time-slicing: run up to `steps`, but yield the frame once a
+    // ~10 ms wall-clock budget is spent so the UI never saturates at ×36
+    const steps = ui.SPEEDS[ui.speedIdx];
+    const t0 = performance.now();
+    for (let i = 0; i < steps; i++) {
+      sim.step();
+      if ((i & 7) === 7 && performance.now() - t0 > 10) break;
+    }
+  }
+
+  // event-driven blips
+  if (sim.eventSeq !== seenSeq) {
+    const fresh = sim.events.slice(-Math.min(sim.eventSeq - seenSeq, sim.events.length));
+    for (const ev of fresh) {
+      if (ev.text.startsWith("tech civ")) snd.ping();
+      else if (ev.text.includes("extinguished")) snd.thud();
+      else if (ev.text.includes("mass extinction")) snd.blip();
+    }
+    seenSeq = sim.eventSeq;
+  }
+
+  // cinematic tour
+  if (tour) {
+    if (tourTarget === null) {
+      if (tourHold > 0) tourHold -= 1;
+      else {
+        const cands = sim.civs.filter(c => c.alive);
+        const s = cands.length
+          ? sim.stars[cands[Math.floor(Math.random() * cands.length)].home]
+          : sim.stars[Math.floor(Math.random() * sim.stars.length)];
+        const fit = Math.min(view.vw, view.vh) * 0.92 / (2 * 50000);
+        tourTarget = [s.x, s.y,
+          Math.min(Math.max(fit * 8, view._minScale()), view._maxScale())];
+      }
+    } else {
+      const [tx, ty, ts] = tourTarget;
+      view.camX += (tx - view.camX) * 0.04;
+      view.camY += (ty - view.camY) * 0.04;
+      view.scale += (ts - view.scale) * 0.04;
+      view._applyCamera();
+      if (Math.abs(view.camX - tx) + Math.abs(view.camY - ty) < 60) {
+        tourTarget = null;
+        tourHold = 150;
+      }
+    }
+  }
+
+  view.update(sim, now);
+  ui.update();
+  // keep the dossier fresh (planet states age) without rebuilding every frame
+  if (++dossierTick % 30 === 0) {
+    ui.setDossier(view.selected === null ? null : sim.stars[view.selected]);
+  }
+}
+let dossierTick = 0;
+requestAnimationFrame(frame);
+
+// debug handle (used by the browser-side smoke tests)
+window.__fermi = { sim, view, ui, snd };
