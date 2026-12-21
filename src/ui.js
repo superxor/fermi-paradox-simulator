@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=9";
-import { T_END } from "./params.js?v=9";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=11";
+import { T_END } from "./params.js?v=11";
 
 export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
@@ -41,8 +41,9 @@ export class UI {
       <div class="stats" id="stats"></div>
       <div class="head">Scenarios</div>
       <div class="presets" id="presets"></div>
-      <div class="head">Factors · live</div>
-      <div class="sliders" id="sliders"></div>
+      <div class="head collapsible" id="factorshead">Factors · live
+        <span class="caret" id="factorscaret">▸</span></div>
+      <div class="sliders collapsed" id="sliders"></div>
       <div class="playrow" id="playrow"></div>
       <div class="speedrow" id="speedrow"></div>
       <div class="head">View</div>
@@ -76,6 +77,8 @@ export class UI {
       speedrow: root.querySelector("#speedrow"),
       events: root.querySelector("#events"),
       graph: root.querySelector("#graph"),
+      factorshead: root.querySelector("#factorshead"),
+      factorscaret: root.querySelector("#factorscaret"),
       tilt: root.querySelector("#tilt"),
       tiltval: root.querySelector("#tiltval"),
       photobtn: root.querySelector("#photobtn"),
@@ -147,6 +150,12 @@ export class UI {
     mk(this.el.playrow, "Sound", () => this.cb.mute());
     this.speedBtns = this.SPEEDS.map((sp, i) =>
       mk(this.el.speedrow, "x" + sp, () => { this.speedIdx = i; }));
+
+    // factors section starts collapsed; the header toggles it
+    this.el.factorshead.onclick = () => {
+      const collapsed = this.el.sliders.classList.toggle("collapsed");
+      this.el.factorscaret.textContent = collapsed ? "▸" : "▾";
+    };
 
     // view: tilt slider + photo mode
     this.el.tilt.oninput = () => {

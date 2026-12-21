@@ -6,10 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=9";
+} from "../vendor/pixi.min.js?v=11";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
-} from "./params.js?v=9";
+} from "./params.js?v=11";
 
 const BG = 0x06060e;
 
@@ -490,21 +490,27 @@ export class View {
     for (let i = 0; i < 70; i++) {
       const sp = new Sprite(this.texBlob);
       sp.anchor.set(0.5);
-      const w = (700 + rnd() * 1300) * 2;
+      const w = (600 + rnd() * 1100) * 2;
       sp.width = sp.height = w;
       sp._w0 = w;
       sp.tint = rnd() < 0.5 ? 0xff8fa3 : 0x8fa3ff;
-      sp._ox = g() * 2600;
-      sp._oy = g() * 2600;
-      sp._ab0 = 0.10 + rnd() * 0.07;
+      sp._ox = g() * 1700;
+      sp._oy = g() * 1700;
+      sp._ab0 = 0.07 + rnd() * 0.05;
       this._mergerSprites.push(sp);
       this._merger.addChild(sp);
     }
+    // a bright core so the satellite reads as a galaxy, not a smudge
+    this._mergerCore = new Sprite(this.texGlow);
+    this._mergerCore.anchor.set(0.5);
+    this._mergerCore.tint = 0xffd7de;
+    this._mergerCore._w0 = 2000;
+    this._merger.addChild(this._mergerCore);
   }
 
   _mergerPath(t) {
-    if (t < 300 || t > 6800) return null;
-    const u = Math.min(1, Math.max(0, (t - 300) / (MERGER_T - 300)));
+    if (t < 2200 || t > 6800) return null;
+    const u = Math.min(1, Math.max(0, (t - 2200) / (MERGER_T - 2200)));
     const rad = 95000 * Math.pow(1 - u, 1.7);
     const ang = 0.9 + u * 1.9;
     return [rad * Math.cos(ang), rad * Math.sin(ang)];
@@ -515,13 +521,17 @@ export class View {
     if (!p) { this._merger.visible = false; return; }
     this._merger.visible = true;
     const fade = time < MERGER_T ? 1
-      : Math.max(0, 1 - (time - MERGER_T) / 1600);
-    const grow = 1 + 0.6 * Math.max(0, time - MERGER_T) / 1600;
+      : Math.max(0, 1 - (time - MERGER_T) / 1200);
+    const grow = 1 + 0.6 * Math.max(0, time - MERGER_T) / 1200;
     for (const sp of this._mergerSprites) {
       sp._aBase = sp._ab0 * fade;
       sp.width = sp.height = sp._w0 * grow;
       this.place(sp, p[0] + sp._ox, p[1] + sp._oy);
     }
+    const core = this._mergerCore;
+    core.alpha = 0.55 * fade;
+    core.width = core.height = core._w0 * (1 + 0.5 * Math.max(0, time - MERGER_T) / 1200);
+    this.place(core, p[0], p[1]);
   }
 
   // ---------------------------------------------------------------- update

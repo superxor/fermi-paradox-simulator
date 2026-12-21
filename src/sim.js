@@ -9,9 +9,9 @@ import {
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
   sfrFactor, SUN_R_LY, MERGER_T,
-} from "./params.js?v=9";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=9";
-import { RNG } from "./rng.js?v=9";
+} from "./params.js?v=11";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=11";
+import { RNG } from "./rng.js?v=11";
 
 const CELL = 2500.0;
 
@@ -52,6 +52,7 @@ export class Simulation {
 
     this.time = 0;
     this._merged = false;
+    this._entered = false;
     this.civs = [];
     this.events = [];
     this.eventSeq = 0;
@@ -319,6 +320,10 @@ export class Simulation {
     this.time += dt;
 
     // the satellite merger ignites the starburst (see sfrFactor)
+    if (!this._entered && this.time >= MERGER_T - 2500) {
+      this._entered = true;
+      this._log("satellite galaxy enters the halo");
+    }
     if (!this._merged && this.time >= MERGER_T) {
       this._merged = true;
       this._log("satellite galaxy merger — starburst ignites");

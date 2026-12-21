@@ -116,6 +116,17 @@ body.photo #shoot { display: block; }
   color: #a2aabe; text-transform: uppercase;
   border-top: 1px solid #282e46; margin: 12px 0 8px; padding-top: 8px;
 }
+.head.collapsible {
+  cursor: pointer; user-select: none;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.head.collapsible:hover { color: #e8eef8; }
+.caret { color: #60cdff; font-size: 12px; }
+.sliders.collapsed { display: none; }
+/* when factors collapse, keep a rule between the header and the buttons */
+.sliders.collapsed + .playrow {
+  border-top: 1px solid #282e46; padding-top: 10px; margin-top: 2px;
+}
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 button {
   background: #181c2c; color: #c4cbdc; border: 1px solid #38405e;
