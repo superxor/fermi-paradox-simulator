@@ -13,8 +13,6 @@ sun-like star at ~8 kpc. That star is you.
 
 **Live:** https://superxor.github.io/fermi-paradox-simulator/
 
-![The Optimist scenario at T+1.7 Gyr: empires of a dozen hues spread over the Milky Way's truncated disc — 3,647 worlds under 26 living civs, 83 ruins left by 20 extinct ones — while our solar-circle observer hears a single radio signal and estimates N ≈ 44](screenshot.png)
-
 ## Gallery
 
 **Civilization in the overlay** — a living empire's chain-link web across its
