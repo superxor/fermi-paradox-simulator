@@ -13,6 +13,8 @@ sun-like star at ~8 kpc. That star is you.
 
 **Live:** https://superxor.github.io/fermi-paradox-simulator/
 
+![The Optimist scenario at T+3.5 Gyr: empires of a dozen hues claim the spiral arms — 3,642 worlds under 38 living civs, 212 ruins left by 95 extinct ones — while our sun-like observer hears two radio signals and estimates N ≈ 57](screenshot.png)
+
 ---
 
 ## The Drake equation, as a simulation
