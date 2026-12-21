@@ -1,7 +1,7 @@
 // Galaxy generation — browser port mirroring galaxy.py:
 // Kroupa IMF, exponential disc + 2 log-spiral arms + bulge,
 // radial metallicity gradient, Galactic Habitable Zone, red-dwarf penalty.
-import { GALAXY_R, BARREN } from "./params.js?v=2";
+import { GALAXY_R, BARREN } from "./params.js?v=3";
 
 export const LY_PER_KPC = 3086.0;
 const IMF_M_MIN = 0.08, IMF_M_MAX = 120.0;

@@ -156,6 +156,7 @@ against actual world states — is exact.
 | `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
 | `space` | pause / resume |
 | `1`–`7` | scenario presets |
+| hover a scenario | explanation card for that hypothesis (also on keyboard focus) |
 | `t` | cinematic tour (camera glides between living empires) |
 | `m` | mute / unmute the synth ambience |
 | `r` / `n` | reset / new random seed |

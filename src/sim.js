@@ -8,9 +8,9 @@ import {
   REC_INTERVAL, C_LY_PER_MYR, EXP_BUDGET, EXP_CANDIDATES,
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
-} from "./params.js?v=2";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=2";
-import { RNG } from "./rng.js?v=2";
+} from "./params.js?v=3";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=3";
+import { RNG } from "./rng.js?v=3";
 
 const CELL = 2500.0;
 

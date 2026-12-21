@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=2";
-import { T_END } from "./params.js?v=2";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=3";
+import { T_END } from "./params.js?v=3";
 
 const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
@@ -64,12 +64,18 @@ export class UI {
       graph: root.querySelector("#graph"),
     };
 
-    // presets
-    this.presetBtns = PRESET_ORDER.map(name => {
+    // presets (with hover explanation cards)
+    this.tipEl = document.createElement("div");
+    this.tipEl.id = "tip";
+    document.body.appendChild(this.tipEl);
+    this.presetBtns = PRESET_ORDER.map((name, i) => {
       const b = document.createElement("button");
       b.textContent = PRESETS[name].label;
-      b.title = PRESETS[name].desc;
       b.onclick = () => this.cb.preset(name);
+      b.onmouseenter = () => this._showTip(b, name, i + 1);
+      b.onmouseleave = () => this._hideTip();
+      b.onfocus = () => this._showTip(b, name, i + 1);
+      b.onblur = () => this._hideTip();
       this.el.presets.appendChild(b);
       return b;
     });
@@ -136,6 +142,24 @@ export class UI {
       inp.value = Math.round(Math.min(1, Math.max(0, t)) * 1000);
       val.textContent = fmt(v);
     }
+  }
+
+  _showTip(btn, name, hotkey) {
+    const t = this.tipEl;
+    t.innerHTML = `<b>${PRESETS[name].label}</b> ` +
+      `<span class="tip-key">[${hotkey}]</span><br>${PRESETS[name].desc}`;
+    t.className = "show";
+    const r = btn.getBoundingClientRect();
+    const tw = t.offsetWidth, th = t.offsetHeight;
+    const x = Math.max(8, Math.min(r.left, window.innerWidth - tw - 8));
+    let y = r.bottom + 8;
+    if (y + th > window.innerHeight - 8) y = r.top - th - 8;
+    t.style.left = x + "px";
+    t.style.top = y + "px";
+  }
+
+  _hideTip() {
+    this.tipEl.className = "";
   }
 
   setActivePreset(name) {

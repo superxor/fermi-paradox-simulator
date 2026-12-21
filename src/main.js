@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=2";
-import { defaultParams, T_END } from "./params.js?v=2";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=2";
-import { UI } from "./ui.js?v=2";
-import { View } from "./render.js?v=2";
+import { Simulation } from "./sim.js?v=3";
+import { defaultParams, T_END } from "./params.js?v=3";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=3";
+import { UI } from "./ui.js?v=3";
+import { View } from "./render.js?v=3";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
