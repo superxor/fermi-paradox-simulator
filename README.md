@@ -13,7 +13,7 @@ sun-like star at ~8 kpc. That star is you.
 
 **Live:** https://superxor.github.io/fermi-paradox-simulator/
 
-![The Optimist scenario at T+3.5 Gyr: empires of a dozen hues claim the spiral arms — 3,642 worlds under 38 living civs, 212 ruins left by 95 extinct ones — while our sun-like observer hears two radio signals and estimates N ≈ 57](screenshot.png)
+![The Optimist scenario at T+1.7 Gyr: empires of a dozen hues spread over the Milky Way's truncated disc — 3,647 worlds under 26 living civs, 83 ruins left by 20 extinct ones — while our solar-circle observer hears a single radio signal and estimates N ≈ 44](screenshot.png)
 
 ---
 
