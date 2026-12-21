@@ -1,9 +1,9 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=7";
-import { T_END } from "./params.js?v=7";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=9";
+import { T_END } from "./params.js?v=9";
 
-const SLIDERS = [
+export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
   ["fl", "Life ignites", 0, 1, false, v => v.toFixed(2)],
   ["fi", "Intelligence evolves", 0, 1, false, v => v.toFixed(2)],
@@ -45,6 +45,20 @@ export class UI {
       <div class="sliders" id="sliders"></div>
       <div class="playrow" id="playrow"></div>
       <div class="speedrow" id="speedrow"></div>
+      <div class="head">View</div>
+      <div class="viewrow">
+        <span class="slabel">Tilt (inclination)</span>
+        <span class="sval" id="tiltval">0°</span>
+        <input type="range" id="tilt" min="0" max="60" step="1" value="0">
+        <button id="photobtn">Photo mode</button>
+      </div>
+      <div class="head">Sensitivity sweep</div>
+      <div class="sweeprow">
+        <select id="sweepknob"></select>
+        <button id="sweepbtn">Run sweep</button>
+      </div>
+      <div class="obs" id="sweepstat">re-simulate one factor across its range</div>
+      <canvas id="sweepplot"></canvas>
       <div class="head">Recent events</div>
       <div class="events" id="events"></div>
       <canvas id="graph"></canvas>
@@ -62,6 +76,13 @@ export class UI {
       speedrow: root.querySelector("#speedrow"),
       events: root.querySelector("#events"),
       graph: root.querySelector("#graph"),
+      tilt: root.querySelector("#tilt"),
+      tiltval: root.querySelector("#tiltval"),
+      photobtn: root.querySelector("#photobtn"),
+      sweepknob: root.querySelector("#sweepknob"),
+      sweepbtn: root.querySelector("#sweepbtn"),
+      sweepstat: root.querySelector("#sweepstat"),
+      sweepplot: root.querySelector("#sweepplot"),
     };
 
     // presets (with hover explanation cards)
@@ -127,6 +148,22 @@ export class UI {
     this.speedBtns = this.SPEEDS.map((sp, i) =>
       mk(this.el.speedrow, "x" + sp, () => { this.speedIdx = i; }));
 
+    // view: tilt slider + photo mode
+    this.el.tilt.oninput = () => {
+      this.el.tiltval.textContent = this.el.tilt.value + "°";
+      this.cb.tilt(+this.el.tilt.value);
+    };
+    this.el.photobtn.onclick = () => this.cb.photo();
+
+    // sensitivity sweep
+    for (const [key, label] of SLIDERS.map(s => [s[0], s[1]])) {
+      const o = document.createElement("option");
+      o.value = key;
+      o.textContent = label;
+      this.el.sweepknob.appendChild(o);
+    }
+    this.el.sweepbtn.onclick = () => this.cb.sweep(this.el.sweepknob.value);
+
     this.syncSliders();
   }
 
@@ -160,6 +197,63 @@ export class UI {
 
   _hideTip() {
     this.tipEl.className = "";
+  }
+
+  sweepStat(text) {
+    this.el.sweepstat.textContent = text;
+  }
+
+  setSweep(results, knob) {
+    this._sweep = { results, knob };
+    this._drawSweep();
+  }
+
+  _drawSweep() {
+    if (!this._sweep) return;
+    const { results, knob } = this._sweep;
+    const cv = this.el.sweepplot;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * devicePixelRatio) cv.width = w * devicePixelRatio;
+    if (cv.height !== h * devicePixelRatio) cv.height = h * devicePixelRatio;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!results.length) return;
+    const def = SLIDERS.find(s => s[0] === knob);
+    const isLog = def ? def[4] : false;
+    const vs = results.map(r => r.v);
+    const x0 = isLog ? Math.log(vs[0]) : vs[0];
+    const x1 = isLog ? Math.log(vs[vs.length - 1]) : vs[vs.length - 1];
+    const ymax = Math.max(1, ...results.map(r => r.maxDet));
+    const X = v => 34 + (w - 42) *
+      ((isLog ? Math.log(v) : v) - x0) / Math.max(1e-12, x1 - x0);
+    const Y = v => h - 16 - (h - 26) * (v / ymax);
+    ctx.strokeStyle = "#1e2336";
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) {
+      const gy = 6 + (h - 26) * i / 4;
+      ctx.moveTo(34, gy); ctx.lineTo(w - 8, gy);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = "#60cdff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    results.forEach((r, i) => {
+      const x = X(r.v), y = Y(r.maxDet);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = "#60cdff";
+    for (const r of results) {
+      ctx.beginPath();
+      ctx.arc(X(r.v), Y(r.maxDet), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#8b93a6";
+    ctx.font = "11px system-ui";
+    ctx.fillText(String(results[results.length - 1].maxDet), 4, 12);
+    ctx.fillText("0", 4, h - 12);
+    ctx.fillText(def ? def[1] : knob, 34, h - 4);
   }
 
   setActivePreset(name) {

@@ -68,6 +68,39 @@ html, body {
 #tip b { color: #60cdff; }
 #tip .tip-key { color: #a2aabe; font-family: Menlo, Monaco, monospace; }
 
+/* view controls + sweep */
+.viewrow { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 7px 0; }
+.viewrow input[type=range] { grid-column: 1 / 3; width: 100%; accent-color: #60cdff; }
+.viewrow button { grid-column: 1 / 3; margin-top: 6px; }
+.sweeprow { display: flex; gap: 6px; margin: 8px 0; }
+.sweeprow select {
+  flex: 1; background: #181c2c; color: #c4cbdc;
+  border: 1px solid #38405e; border-radius: 6px; padding: 6px; font: 13px inherit;
+}
+#sweepplot {
+  width: 100%; height: 90px; margin-top: 6px;
+  background: rgba(8, 10, 18, .8); border: 1px solid #282e46; border-radius: 6px;
+}
+
+/* photo mode: letterbox, vignette, grade, clean frame */
+#stage::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; display: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .5) 100%);
+}
+body.photo #stage::after { display: block; }
+body.photo::before, body.photo::after {
+  content: ""; position: fixed; left: 0; right: 0; height: 9vh;
+  background: #000; z-index: 60; pointer-events: none;
+}
+body.photo::before { top: 0; }
+body.photo::after { bottom: 0; }
+body.photo #hud, body.photo #graph, body.photo #zoombar,
+body.photo #caption, body.photo #inspector { display: none !important; }
+body.photo #stage { right: 0; }
+body.photo #stage canvas { filter: saturate(1.12) contrast(1.06) brightness(1.03); }
+#shoot { display: none; position: fixed; top: calc(9vh + 10px); left: 12px; z-index: 70; }
+body.photo #shoot { display: block; }
+
 .stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px;
   margin: 10px 0; font-size: 13px;

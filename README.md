@@ -134,6 +134,24 @@ Presets are *claims*, not difficulty levels:
 6. **Rare Earth** — abiogenesis itself is the filter: nearly barren, rim to core.
 7. **Earth Analog** — calibrated to our own history (4.5 Gyr old, one tech civ by now): the question becomes *are we past the filter?*
 
+## Cinematic & analysis tools
+
+- **Tilted view** — an inclination slider inclines the disc up to 60°: an
+  orthographic projection (screen-y compresses by cos tilt) with depth
+  sorting and far-side dimming, so the galaxy reads as the inclined disc in
+  telescope images instead of a painted top-down spiral.
+- **Photo mode** (`p`) — letterbox bars, vignette, a light grade, all UI
+  hidden, and a `save png` button that captures the WebGL canvas at full
+  resolution (render + capture in one task, before the buffer is cleared).
+- **Satellite merger** — around T+4.7 Gyr a companion galaxy spirals in from
+  outside the disc and is absorbed; the simulation logs the merger and the
+  star-formation history (a ~3× SFR burst at the encounter, then decline)
+  matches it.
+- **Sensitivity sweep** — pick any factor, and a worker thread re-simulates
+  the galaxy five times across its range (same seed), plotting peak
+  *detectable* civ count per value: a direct picture of which term of the
+  Drake equation actually silences the sky.
+
 ## An honest account of accuracy
 
 **Anchored in literature:** the IMF slopes and segment break (Kroupa 2001);
@@ -171,6 +189,9 @@ against actual world states — is exact.
 | `1`–`7` | scenario presets |
 | hover a scenario | explanation card for that hypothesis (also on keyboard focus) |
 | `t` | cinematic tour (camera glides between living empires) |
+| `p` | photo mode: letterbox, vignette, grade, hidden UI, `save png` export |
+| VIEW · tilt slider | incline the disc 0–60° — face-on to edge-on, depth-sorted |
+| SENSITIVITY SWEEP | re-simulate one factor across its range in a worker thread and plot where the sky goes loud |
 | `m` | mute / unmute the synth ambience |
 | `r` / `n` | reset / new random seed |
 | ×1 ×4 ×12 ×36 | time warp (adaptive: yields the frame rather than janking) |

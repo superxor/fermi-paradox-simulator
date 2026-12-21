@@ -6,8 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=7";
-import { GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta } from "./params.js?v=7";
+} from "../vendor/pixi.min.js?v=9";
+import {
+  GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
+} from "./params.js?v=9";
 
 const BG = 0x06060e;
 
@@ -115,6 +117,7 @@ export class View {
     this.selected = null;
     this.onSelect = null;
     this._pulse = 1;
+    this.tilt = 0;   // radians; 0 = face-on top-down
     this._starSprites = [];
     this._colonySprites = [];
     this._ruinSprites = [];
@@ -186,13 +189,14 @@ export class View {
       const rad = 900 + rngN() * 1700;
       const sp = new Sprite(this.texBlob);
       sp.anchor.set(0.5);
-      sp.position.set(x, y);
       sp.width = sp.height = rad * 2;
       sp.tint = rngN() < 0.5 ? 0xff6e96 : 0x6e96ff;
-      sp.alpha = rngN() < 0.5 ? 0.09 : 0.07;
+      sp._aBase = rngN() < 0.5 ? 0.09 : 0.07;
+      this.place(sp, x, y);
       this.nebulaLayer.addChild(sp);
     }
 
+    this._buildMerger();
     this._genSeen = sim.gen;
     this._rebuildStars();
     this._applyScale();
@@ -206,10 +210,11 @@ export class View {
       sp.anchor.set(0.5);
       sp.position.set(s.x, s.y);
       sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-      sp.alpha = starAlpha(s);
+      sp._aBase = starAlpha(s);
       sp._lastAlive = s.alive;
       sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
       sp.width = sp.height = sp._px / this.scale;
+      this.place(sp, s.x, s.y);
       this.starLayer.addChild(sp);
       this._starSprites.push(sp);
     }
@@ -259,10 +264,11 @@ export class View {
         sp.anchor.set(0.5);
         sp.position.set(s.x, s.y);
         sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-        sp.alpha = starAlpha(s);
+        sp._aBase = starAlpha(s);
         sp._lastAlive = s.alive;
         sp._px = s.mass >= 2.5 ? 5 : 3;
         sp.width = sp.height = sp._px / this.scale;
+        this.place(sp, s.x, s.y);
         this.starLayer.addChild(sp);
         this._starSprites.push(sp);
       }
@@ -271,7 +277,8 @@ export class View {
       const sp = this._starSprites[i], s = sim.stars[i];
       if (sp._lastAlive !== s.alive) {
         sp._lastAlive = s.alive;
-        sp.alpha = starAlpha(s);
+        sp._aBase = starAlpha(s);
+        this.place(sp, sp._wx, sp._wy);
       }
     }
     // colonies + ruins: rebuild sprite lists when claimed set changes,
@@ -291,30 +298,30 @@ export class View {
         if (s.ruin) {
           const sp = new Sprite(this.texDot1);
           sp.anchor.set(0.5);
-          sp.position.set(s.x, s.y);
           sp.tint = col;
-          sp.alpha = 0.55;
+          sp._aBase = 0.55;
           sp._px = 4;
+          this.place(sp, s.x, s.y);
           this.ruinLayer.addChild(sp);
           this._ruinSprites.push(sp);
         } else if (s.colony) {
           const glow = new Sprite(this.texGlow);
           glow.anchor.set(0.5);
-          glow.position.set(s.x, s.y);
           glow.tint = col;
-          glow.alpha = 0.55;
+          glow._aBase = 0.55;
           glow._px = 14;
           const core = new Sprite(this.texDot1);
           core.anchor.set(0.5);
-          core.position.set(s.x, s.y);
           core.tint = col;
           core._px = 4;
           const terr = new Sprite(this.texBlob);
           terr.anchor.set(0.5);
-          terr.position.set(s.x, s.y);
           terr.tint = col;
-          terr.alpha = 0.05;
+          terr._aBase = 0.05;
           terr.width = terr.height = 2400;  // physical splat
+          this.place(glow, s.x, s.y);
+          this.place(core, s.x, s.y);
+          this.place(terr, s.x, s.y);
           this.terrLayer.addChild(terr);
           this.colonyLayer.addChild(glow, core);
           this._colonySprites.push([glow, core]);
@@ -362,10 +369,10 @@ export class View {
       const h = sim.stars[civ.home];
       const sp = new Sprite(this.texRing);
       sp.anchor.set(0.5);
-      sp.position.set(h.x, h.y);
       sp.tint = 0xbeD7ff;
-      sp.alpha = 0.35;
+      sp._aBase = 0.35;
       sp.width = sp.height = rLy * 2;
+      this.place(sp, h.x, h.y);
       this.bubbleLayer.addChild(sp);
       this._bubbles.push(sp);
     }
@@ -382,9 +389,13 @@ export class View {
     const g = new Graphics();
     const col = civColor(s.civ);
     const lw = 1.5 / this.scale;
-    g.moveTo(this.sim.stars[civ.colonies[0]].x, this.sim.stars[civ.colonies[0]].y);
+    const p0 = this.project(this.sim.stars[civ.colonies[0]].x,
+                            this.sim.stars[civ.colonies[0]].y);
+    g.moveTo(p0[0], p0[1]);
     for (let i = 1; i < civ.colonies.length; i++) {
-      g.lineTo(this.sim.stars[civ.colonies[i]].x, this.sim.stars[civ.colonies[i]].y);
+      const p = this.project(this.sim.stars[civ.colonies[i]].x,
+                             this.sim.stars[civ.colonies[i]].y);
+      g.lineTo(p[0], p[1]);
     }
     g.stroke({ width: lw, color: col, alpha: 0.35 });
     this.linkLayer.addChild(g);
@@ -410,19 +421,107 @@ export class View {
       const r = (r0 + i * 7) / this.scale;
       const sp = new Sprite(this.texDot1);
       sp.anchor.set(0.5);
-      sp.position.set(s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
       sp.tint = COL[st] || COL[0];
       sp.width = sp.height = 6 / this.scale;
+      this.place(sp, s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
       this._planetLayer.addChild(sp);
     });
     const ring = new Sprite(this.texRing);
     ring.anchor.set(0.5);
-    ring.position.set(s.x, s.y);
     ring.tint = 0x60cdff;
-    ring.alpha = 0.45;
+    ring._aBase = 0.45;
     ring.width = ring.height =
       (r0 + s.planets.length * 7 + 12) * 2 / this.scale;
+    this.place(ring, s.x, s.y);
     this._planetLayer.addChild(ring);
+  }
+
+  // ------------------------------------------------- tilted projection
+  // Orthographic tilt about the x-axis: screen y compresses by cos(tilt)
+  // and depth = y·sin(tilt) drives sorting + far-side dimming.
+  project(x, y) {
+    if (!this.tilt) return [x, y, 0];
+    return [x, y * Math.cos(this.tilt), y * Math.sin(this.tilt)];
+  }
+
+  _dim(depth) {
+    return Math.max(0.55, 1 - 0.45 * Math.max(0, depth) / 60000);
+  }
+
+  place(sp, x, y) {
+    sp._wx = x;
+    sp._wy = y;
+    const p = this.project(x, y);
+    sp.position.set(p[0], p[1]);
+    sp.zIndex = -Math.round(p[2] / 100);
+    if (sp._aBase !== undefined) sp.alpha = sp._aBase * this._dim(p[2]);
+  }
+
+  reproject() {
+    for (const layer of [this.nebulaLayer, this.starLayer, this.terrLayer,
+                         this.ruinLayer, this.colonyLayer, this.bubbleLayer]) {
+      layer.sortableChildren = true;
+      for (const sp of layer.children) {
+        if (sp._wx !== undefined) this.place(sp, sp._wx, sp._wy);
+      }
+    }
+    this._drawLinks();
+  }
+
+  setTilt(deg) {
+    this.tilt = deg * Math.PI / 180;
+    this.reproject();
+  }
+
+  // ------------------------------------------------ Andromeda-like merger
+  _buildMerger() {
+    this._merger = new Container();
+    this.world.addChild(this._merger);
+    this._mergerSprites = [];
+    let s = 987654321 >>> 0;
+    const rnd = () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const g = () => (rnd() + rnd() + rnd() - 1.5) * 1.6;
+    for (let i = 0; i < 70; i++) {
+      const sp = new Sprite(this.texBlob);
+      sp.anchor.set(0.5);
+      const w = (700 + rnd() * 1300) * 2;
+      sp.width = sp.height = w;
+      sp._w0 = w;
+      sp.tint = rnd() < 0.5 ? 0xff8fa3 : 0x8fa3ff;
+      sp._ox = g() * 2600;
+      sp._oy = g() * 2600;
+      sp._ab0 = 0.10 + rnd() * 0.07;
+      this._mergerSprites.push(sp);
+      this._merger.addChild(sp);
+    }
+  }
+
+  _mergerPath(t) {
+    if (t < 300 || t > 6800) return null;
+    const u = Math.min(1, Math.max(0, (t - 300) / (MERGER_T - 300)));
+    const rad = 95000 * Math.pow(1 - u, 1.7);
+    const ang = 0.9 + u * 1.9;
+    return [rad * Math.cos(ang), rad * Math.sin(ang)];
+  }
+
+  _updateMerger(time) {
+    const p = this._mergerPath(time);
+    if (!p) { this._merger.visible = false; return; }
+    this._merger.visible = true;
+    const fade = time < MERGER_T ? 1
+      : Math.max(0, 1 - (time - MERGER_T) / 1600);
+    const grow = 1 + 0.6 * Math.max(0, time - MERGER_T) / 1600;
+    for (const sp of this._mergerSprites) {
+      sp._aBase = sp._ab0 * fade;
+      sp.width = sp.height = sp._w0 * grow;
+      this.place(sp, p[0] + sp._ox, p[1] + sp._oy);
+    }
   }
 
   // ---------------------------------------------------------------- update
@@ -431,6 +530,7 @@ export class View {
     this.vh = this.app.screen.height;
     this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
     this._syncDynamic(false, timeMs);
+    this._updateMerger(sim.time);
     this._drawPlanets();
     if (this.sim.time >= 10000) { /* survey complete banner handled in HUD */ }
   }

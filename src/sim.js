@@ -8,10 +8,10 @@ import {
   REC_INTERVAL, C_LY_PER_MYR, EXP_BUDGET, EXP_CANDIDATES,
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
-  sfrFactor, SUN_R_LY,
-} from "./params.js?v=7";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=7";
-import { RNG } from "./rng.js?v=7";
+  sfrFactor, SUN_R_LY, MERGER_T,
+} from "./params.js?v=9";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=9";
+import { RNG } from "./rng.js?v=9";
 
 const CELL = 2500.0;
 
@@ -51,6 +51,7 @@ export class Simulation {
     this.intelPool = [];
 
     this.time = 0;
+    this._merged = false;
     this.civs = [];
     this.events = [];
     this.eventSeq = 0;
@@ -316,6 +317,12 @@ export class Simulation {
   step() {
     const p = this.params, dt = DT;
     this.time += dt;
+
+    // the satellite merger ignites the starburst (see sfrFactor)
+    if (!this._merged && this.time >= MERGER_T) {
+      this._merged = true;
+      this._log("satellite galaxy merger — starburst ignites");
+    }
 
     // 1. scheduled stellar deaths
     while (this._deathI < this.deaths.length && this.deaths[this._deathI][0] <= this.time) {

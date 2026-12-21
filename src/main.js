@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=7";
-import { defaultParams, T_END } from "./params.js?v=7";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=7";
-import { UI } from "./ui.js?v=7";
-import { View } from "./render.js?v=7";
+import { Simulation } from "./sim.js?v=9";
+import { defaultParams, T_END } from "./params.js?v=9";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=9";
+import { UI, SLIDERS } from "./ui.js?v=9";
+import { View } from "./render.js?v=9";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -82,6 +82,9 @@ const ui = new UI(document.getElementById("hud"), sim, {
   tour() { if (tour) endTour(); else { tour = true; tourTarget = null; tourHold = 0; } },
   mute() { snd.toggle(); },
   param() { /* fp applies on reset; others live */ },
+  tilt(deg) { view.setTilt(deg); },
+  photo() { togglePhoto(); },
+  sweep(knob) { runSweep(knob); },
 });
 
 // ------------------------------------------------------------------ input
@@ -152,6 +155,66 @@ function inspectorHTML(s) {
   }
   return rows.join("");
 }
+
+// ---------------------------------------------------------------- photo mode
+let photoOn = false;
+function togglePhoto() {
+  photoOn = !photoOn;
+  document.body.classList.toggle("photo", photoOn);
+}
+const shootBtn = document.createElement("button");
+shootBtn.id = "shoot";
+shootBtn.textContent = "save png";
+stage.appendChild(shootBtn);
+shootBtn.onclick = () => {
+  // render synchronously then capture in the same task, before the WebGL
+  // buffer is cleared by compositing
+  view.app.renderer.render(view.app.stage);
+  view.app.canvas.toBlob(b => {
+    if (!b) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b);
+    a.download = "fermi-paradox-photo.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, "image/png");
+};
+
+// ---------------------------------------------------------- sensitivity sweep
+let sweepWorker = null;
+function runSweep(knob) {
+  const def = SLIDERS.find(s => s[0] === knob);
+  if (!def) return;
+  const [, , lo, hi, isLog] = def;
+  const values = [];
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    values.push(isLog
+      ? Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo)))
+      : lo + t * (hi - lo));
+  }
+  if (!sweepWorker) {
+    sweepWorker = new Worker(
+      new URL("./sweepWorker.js?v=9", import.meta.url), { type: "module" });
+    sweepWorker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === "progress") {
+        ui.sweepStat(`sweep ${m.knob} · ${m.done}/${m.total} runs done`);
+      } else if (m.type === "done") {
+        ui.setSweep(m.results, m.knob);
+        ui.sweepStat("peak detectable civs per value — where the sky goes loud");
+      }
+    };
+  }
+  ui.sweepStat("sweeping in a worker thread…");
+  sweepWorker.postMessage({
+    knob, values, base: { ...sim.params }, seed: sim.seed ?? 1,
+  });
+}
+window.addEventListener("keydown", e => {
+  if (e.key === "p") togglePhoto();
+  else if (e.key === "Escape" && photoOn) togglePhoto();
+});
 
 function endTour() {
   tour = false;

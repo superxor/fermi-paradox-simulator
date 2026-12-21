@@ -49,6 +49,7 @@ export const ARM_TAN = 0.30;               // tan(pitch) ≈ 17° winding
 export const ARM_SIG = 0.13;               // rad scatter around the arm curve
 export const ARM_FRAC = 0.78;              // young stars tracing the arms
 export const ARM_R0_LY = 4.0 * 3085.7;     // arms detach at the bar ends
+export const MERGER_T = 4700;              // Myr: satellite-merger starburst
 
 // Log-spiral arm curve: theta(r) for arm 0/1 (offset by pi). Arms are a
 // density-wave pattern: only young stars trace them tightly.
