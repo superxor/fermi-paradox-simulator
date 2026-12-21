@@ -1,7 +1,11 @@
 // Galaxy generation — browser port mirroring galaxy.py:
 // Kroupa IMF, exponential disc + 2 log-spiral arms + bulge,
 // radial metallicity gradient, Galactic Habitable Zone, red-dwarf penalty.
-import { GALAXY_R, BARREN } from "./params.js?v=3";
+import {
+  GALAXY_R, BARREN,
+  DISC_SCALE_LY, BAR_LEN_LY, BAR_SIG_LY, BAR_FRAC, BAR_ANGLE,
+  BULGE_FRAC, BULGE_SIG_LY, ARM_FRAC, ARM_SIG, armTheta,
+} from "./params.js?v=4";
 
 export const LY_PER_KPC = 3086.0;
 const IMF_M_MIN = 0.08, IMF_M_MAX = 120.0;
@@ -57,24 +61,33 @@ export function mdwarfFactor(mass) {
   return mass < 0.55 ? 0.5 : 1.0;
 }
 
-// ---- disc geometry ----
-export function samplePosition(rng) {
-  let r;
-  if (rng.random() < 0.16) {
-    r = Math.min(Math.abs(rng.gauss(0, GALAXY_R / 7.0)), GALAXY_R / 4.5);
-  } else {
-    const h = GALAXY_R / 3.2;
-    for (;;) {
-      r = rng.range(0.4, GALAXY_R);
-      if (rng.random() < (r / h) * Math.exp(1.0 - r / h)) break;
-    }
+// ---- disc geometry: Milky Way structure ----
+// bulge (boxy/peanut, ~3% of stars) + central bar (~10%) + exponential disc
+// truncated at the visible rim; young stars trace the two major spiral arms
+// (density wave), old stars sit in the smooth disc.
+export function samplePosition(rng, young) {
+  const u = rng.random();
+  if (u < BULGE_FRAC) {
+    const th = rng.range(0, 2 * Math.PI);
+    const rr = Math.abs(rng.gauss(0, BULGE_SIG_LY));
+    return [rr * Math.cos(th), rr * Math.sin(th), rr];
   }
+  if (u < BULGE_FRAC + BAR_FRAC) {
+    const bx = rng.range(-BAR_LEN_LY, BAR_LEN_LY);
+    const by = rng.gauss(0, BAR_SIG_LY);
+    const ca = Math.cos(BAR_ANGLE), sa = Math.sin(BAR_ANGLE);
+    const x = bx * ca - by * sa, y = bx * sa + by * ca;
+    return [x, y, Math.hypot(x, y)];
+  }
+  let r;
+  do {
+    r = -DISC_SCALE_LY * Math.log(rng.random());
+  } while (r > GALAXY_R);
   let theta;
-  if (rng.random() < 0.20) {
-    theta = rng.range(0, 2 * Math.PI);
+  if (young && rng.random() < ARM_FRAC) {
+    theta = armTheta(r, rng.int(2)) + rng.gauss(0, ARM_SIG);
   } else {
-    const arm = rng.int(2);
-    theta = arm * Math.PI + 1.6 * Math.log(Math.max(r, 500) / 500) + rng.gauss(0, 0.16);
+    theta = rng.range(0, 2 * Math.PI);
   }
   return [r * Math.cos(theta), r * Math.sin(theta), r];
 }
@@ -118,16 +131,16 @@ export class Star {
 }
 
 export function makeStar(idx, rng, age0, fpMean = 1.0) {
-  const [x, y, r] = samplePosition(rng);
-  const mass = sampleMass(rng);
-  if (age0 == null) {
-    let a = 10000 * Math.pow(rng.random(), 0.8);
-    a *= 1.0 + 0.25 * (1.0 - Math.min(r, GALAXY_R) / GALAXY_R) * rng.random();
-    age0 = Math.min(a, 10200);
-  } else {
-    age0 = 0.0; // newly formed star
+  const initial = age0 == null;
+  if (initial) age0 = Math.min(10000 * Math.pow(rng.random(), 0.8), 10200);
+  const young = age0 < 3000;   // young stars trace the arm density wave
+  const [x, y, r] = samplePosition(rng, young);
+  if (initial) {
+    // mild inside-out age bias, as in disc evolution
+    age0 *= 1.0 + 0.25 * (1.0 - Math.min(r, GALAXY_R) / GALAXY_R) * rng.random();
   }
-  return new Star(idx, x, y, r, mass, age0, fpMean, rng);
+  const mass = sampleMass(rng);
+  return new Star(idx, x, y, r, mass, Math.min(age0, 10200), fpMean, rng);
 }
 
 export function generateGalaxy(params, rng) {

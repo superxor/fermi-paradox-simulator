@@ -8,9 +8,10 @@ import {
   REC_INTERVAL, C_LY_PER_MYR, EXP_BUDGET, EXP_CANDIDATES,
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
-} from "./params.js?v=3";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=3";
-import { RNG } from "./rng.js?v=3";
+  sfrFactor, SUN_R_LY,
+} from "./params.js?v=4";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=4";
+import { RNG } from "./rng.js?v=4";
 
 const CELL = 2500.0;
 
@@ -23,6 +24,10 @@ export class Simulation {
   reset(seed) {
     const p = this.params;
     if (seed !== undefined && seed !== null) this.seed = seed;
+    if (this.seed === undefined || this.seed === null) {
+      this.seed = p.seed !== undefined ? p.seed : 1;
+    }
+    this.gen = (this.gen || 0) + 1;   // views rebuild sprite caches on gen change
     this.rng = new RNG(this.seed);
     this.stars = generateGalaxy(p, this.rng);
 
@@ -136,16 +141,17 @@ export class Simulation {
 
   // -------------------------------------------------------------- observer
   _pickObserver() {
+    // the observer is our Sun: a G-type star at R0 = 8.2 kpc
     let best = -1, bd = 1e18;
     for (const s of this.stars) {
-      if (s.r < 20000 || s.r > 29000) continue;
+      if (s.r < SUN_R_LY - 3300 || s.r > SUN_R_LY + 3700) continue;
       if (s.mass < 0.8 || s.mass > 1.04) continue;
-      const d = Math.abs(s.r - 24600);
+      const d = Math.abs(s.r - SUN_R_LY);
       if (d < bd) { bd = d; best = s.idx; }
     }
     if (best < 0) {
       for (const s of this.stars) {
-        const d = Math.abs(s.r - 24600);
+        const d = Math.abs(s.r - SUN_R_LY);
         if (d < bd) { bd = d; best = s.idx; }
       }
     }
@@ -319,7 +325,7 @@ export class Simulation {
 
     // 1b. ongoing star formation
     if (this.stars.length < p.star_count + 800) {
-      this._sfr += SFR_PER_MYR * dt;
+      this._sfr += SFR_PER_MYR * dt * sfrFactor(this.time);
       while (this._sfr >= 1.0) {
         this._sfr -= 1.0;
         const s = makeStar(this.stars.length, this.rng, 0.0, p.fp);

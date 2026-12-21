@@ -6,8 +6,9 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=3";
-import { GALAXY_R, C_LY_PER_MYR, radioWindow } from "./params.js?v=3";
+} from "../vendor/pixi.min.js?v=4";
+import { GALAXY_R, C_LY_PER_MYR, radioWindow } from "./params.js?v=4";
+import { armTheta } from "./galaxy.js?v=4";
 
 const BG = 0x06060e;
 
@@ -172,8 +173,7 @@ export class View {
     for (let i = 0; i < 240; i++) {
       const r = 4000 + rngN() * (GALAXY_R - 4000);
       const arm = rngN() < 0.5 ? 0 : 1;
-      const theta = arm * Math.PI + 1.6 * Math.log(Math.max(r, 500) / 500)
-        + gauss() * 0.16 + gauss() * 0.05;
+      const theta = armTheta(r, arm) + gauss() * 0.12;
       const x = r * Math.cos(theta), y = r * Math.sin(theta);
       const rad = 900 + rngN() * 1700;
       const sp = new Sprite(this.texBlob);
@@ -185,8 +185,15 @@ export class View {
       this.nebulaLayer.addChild(sp);
     }
 
-    // star sprites (screen-fixed px via rescale on zoom)
-    for (const s of sim.stars) {
+    this._genSeen = sim.gen;
+    this._rebuildStars();
+    this._applyScale();
+  }
+
+  _rebuildStars() {
+    this.starLayer.removeChildren();
+    this._starSprites = [];
+    for (const s of this.sim.stars) {
       const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
       sp.anchor.set(0.5);
       sp.position.set(s.x, s.y);
@@ -194,10 +201,10 @@ export class View {
       sp.alpha = s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35;
       sp._lastAlive = s.alive;
       sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
+      sp.width = sp.height = sp._px / this.scale;
       this.starLayer.addChild(sp);
       this._starSprites.push(sp);
     }
-    this._applyScale();
   }
 
   _fit() {
@@ -225,6 +232,17 @@ export class View {
 
   _syncDynamic(force, nowMs = 0) {
     const sim = this.sim;
+    // a reset/reseed swaps the whole stellar population: rebuild the layer
+    if (sim.gen !== this._genSeen) {
+      this._genSeen = sim.gen;
+      this._rebuildStars();
+    } else if (this._starSprites.length > sim.stars.length) {
+      // shrink protection (e.g. reset after star formation added sprites)
+      for (let i = sim.stars.length; i < this._starSprites.length; i++) {
+        this.starLayer.removeChild(this._starSprites[i]);
+      }
+      this._starSprites.length = sim.stars.length;
+    }
     // ongoing star formation: give newborn stars sprites, dim the dead
     if (this._starSprites.length < sim.stars.length) {
       for (let i = this._starSprites.length; i < sim.stars.length; i++) {

@@ -35,3 +35,33 @@ export function defaultParams() {
 export function radioWindow(p) {
   return Math.max(0.05, 0.015 * p.L_myr);
 }
+
+// ---- Milky Way geometry (published anchors; see README) ----
+export const SUN_R_LY = 8.2 * 3085.7;     // Galactocentric radius of the Sun
+export const DISC_SCALE_LY = 3.4 * 3085.7;  // exponential disc scale length
+export const BAR_LEN_LY = 4.0 * 3085.7;    // bar half-length
+export const BAR_SIG_LY = 0.22 * 3085.7;   // bar width (sigma)
+export const BAR_FRAC = 0.10;              // fraction of stars in the bar
+export const BULGE_FRAC = 0.03;            // boxy/peanut bulge fraction
+export const BULGE_SIG_LY = 0.33 * 3085.7;
+export const BAR_ANGLE = 0.52;             // rad — stylised top-down bar axis
+export const ARM_TAN = 0.30;               // tan(pitch) ≈ 17° winding
+export const ARM_SIG = 0.13;               // rad scatter around the arm curve
+export const ARM_FRAC = 0.78;              // young stars tracing the arms
+export const ARM_R0_LY = 4.0 * 3085.7;     // arms detach at the bar ends
+
+// Log-spiral arm curve: theta(r) for arm 0/1 (offset by pi). Arms are a
+// density-wave pattern: only young stars trace them tightly.
+export function armTheta(r, arm) {
+  return BAR_ANGLE + arm * Math.PI +
+    ARM_TAN * Math.log(Math.max(r, ARM_R0_LY) / ARM_R0_LY);
+}
+
+// Milky Way star-formation history over the survey horizon (Myr from now):
+// steady disc SFR, a merger-driven starburst around ~4.7 Gyr (Milky Way /
+// Andromeda encounter), then a long decline as gas runs down.
+export function sfrFactor(t) {
+  if (t < 4000) return 1.0;
+  if (t < 6000) return 1.0 + 2.5 * Math.exp(-Math.pow((t - 4700) / 700, 2));
+  return Math.max(0.25, 1.0 - 0.75 * (t - 6000) / 4000);
+}
