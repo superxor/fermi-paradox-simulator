@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=11";
-import { defaultParams, T_END } from "./params.js?v=11";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=11";
-import { UI, SLIDERS } from "./ui.js?v=11";
-import { View } from "./render.js?v=11";
+import { Simulation } from "./sim.js?v=13";
+import { defaultParams, T_END } from "./params.js?v=13";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=13";
+import { UI, SLIDERS } from "./ui.js?v=13";
+import { View } from "./render.js?v=13";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -156,6 +156,45 @@ function inspectorHTML(s) {
   return rows.join("");
 }
 
+// --------------------------------------------- observer "you are here" layer
+const youChip = document.createElement("div");
+youChip.id = "youare";
+youChip.textContent = "☉ SOL — you are here";
+stage.appendChild(youChip);
+const sbar = document.createElement("div");
+sbar.id = "scalebar";
+sbar.innerHTML = '<div id="sbarline"></div><span id="sbarlab"></span>';
+stage.appendChild(sbar);
+const sbarLine = sbar.querySelector("#sbarline");
+const sbarLab = sbar.querySelector("#sbarlab");
+let sbarLast = -1;
+function updateOverlays() {
+  const obs = sim.stars[sim.observer];
+  if (obs) {
+    const [ox, oy] = view.worldToScreen(obs.x, obs.y);
+    const on = ox > -40 && ox < view.vw + 40 && oy > -40 && oy < view.vh + 40;
+    youChip.style.display = on ? "" : "none";
+    if (on) {
+      youChip.style.left = Math.max(8, Math.min(ox + 14, view.vw - 150)) + "px";
+      youChip.style.top = Math.max(8, Math.min(oy - 28, view.vh - 30)) + "px";
+    }
+  }
+  // scale bar: pick a round 1/2/5×10^n light-year length near 140 px
+  const raw = 140 / view.scale;
+  const p10 = Math.pow(10, Math.floor(Math.log10(raw)));
+  let nice = p10;
+  for (const m of [5, 2, 1]) {
+    if (m * p10 <= raw) { nice = m * p10; break; }
+  }
+  if (nice !== sbarLast) {
+    sbarLast = nice;
+    sbarLine.style.width = Math.round(nice * view.scale) + "px";
+    sbarLab.textContent = nice >= 1000
+      ? (nice / 1000).toLocaleString() + " kly"
+      : nice.toLocaleString() + " ly";
+  }
+}
+
 // ---------------------------------------------------------------- photo mode
 let photoOn = false;
 function togglePhoto() {
@@ -195,7 +234,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=11", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=13", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {
@@ -354,6 +393,7 @@ function frame(now) {
   }
 
   view.update(sim, now);
+  updateOverlays();
   ui.update();
   // refresh the map inspector: on selection change, else ~2 Hz (ages drift)
   if (view.selected !== inspSel || ++inspTick % 30 === 0) {

@@ -6,10 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=11";
+} from "../vendor/pixi.min.js?v=13";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
-} from "./params.js?v=11";
+} from "./params.js?v=13";
 
 const BG = 0x06060e;
 
@@ -137,6 +137,9 @@ export class View {
     });
     document.getElementById("stage").appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
+    // screen-space overlay layer (star-system diagram lives here)
+    this._sysLayer = new Container();
+    this.app.stage.addChild(this._sysLayer);
     this.vw = this.app.screen.width;
     this.vh = this.app.screen.height;
     this._fit();
@@ -153,8 +156,10 @@ export class View {
     this.colonyLayer = new Container();
     this.bubbleLayer = new Container();
     this.linkLayer = new Container();
+    this.sunLayer = new Container();
     this.world.addChild(this.nebulaLayer, this.terrLayer, this.starLayer,
-      this.ruinLayer, this.colonyLayer, this.bubbleLayer, this.linkLayer);
+      this.ruinLayer, this.colonyLayer, this.bubbleLayer, this.linkLayer,
+      this.sunLayer);
 
     // textures (screen-fixed sprites use small px radii)
     this.texDot1 = dotTexture(2, 0.5);
@@ -196,10 +201,29 @@ export class View {
       this.nebulaLayer.addChild(sp);
     }
 
+    // "you are here": a pulsing ring on the observer star
+    this._sunRing = new Sprite(this.texRing);
+    this._sunRing.anchor.set(0.5);
+    this._sunRing.tint = 0x60cdff;
+    this._sunRing._px = 18;
+    this.sunLayer.addChild(this._sunRing);
+
     this._buildMerger();
     this._genSeen = sim.gen;
     this._rebuildStars();
     this._applyScale();
+    this._placeSun();
+  }
+
+  _placeSun() {
+    const obs = this.sim.stars[this.sim.observer];
+    if (obs && this._sunRing) this.place(this._sunRing, obs.x, obs.y);
+  }
+
+  worldToScreen(x, y) {
+    const p = this.project(x, y);
+    return [(p[0] - this.camX) * this.scale + this.vw / 2,
+            this.vh / 2 - (p[1] - this.camY) * this.scale];
   }
 
   _rebuildStars() {
@@ -240,6 +264,10 @@ export class View {
       const w = sp._px / this.scale;
       sp.width = sp.height = w;
     }
+    if (this._sunRing) {
+      const w = this._sunRing._px / this.scale;
+      this._sunRing.width = this._sunRing.height = w;
+    }
     this._syncDynamic(true);
   }
 
@@ -249,6 +277,7 @@ export class View {
     if (sim.gen !== this._genSeen) {
       this._genSeen = sim.gen;
       this._rebuildStars();
+      this._placeSun();
     } else if (this._starSprites.length > sim.stars.length) {
       // shrink protection (e.g. reset after star formation added sprites)
       for (let i = sim.stars.length; i < this._starSprites.length; i++) {
@@ -459,7 +488,8 @@ export class View {
 
   reproject() {
     for (const layer of [this.nebulaLayer, this.starLayer, this.terrLayer,
-                         this.ruinLayer, this.colonyLayer, this.bubbleLayer]) {
+                         this.ruinLayer, this.colonyLayer, this.bubbleLayer,
+                         this.sunLayer]) {
       layer.sortableChildren = true;
       for (const sp of layer.children) {
         if (sp._wx !== undefined) this.place(sp, sp._wx, sp._wy);
@@ -540,8 +570,77 @@ export class View {
     this.vh = this.app.screen.height;
     this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
     this._syncDynamic(false, timeMs);
+    if (this._sunRing) {
+      this._sunRing.alpha = 0.55 + 0.3 * Math.sin(timeMs * 0.004);
+    }
+    // galaxy-scale overlays fade out as you zoom into a system, so the
+    // territory wash / chain links / bubbles never swamp the diagram
+    const gf = Math.min(1, Math.max(0, (0.12 - this.scale) / 0.09));
+    this.terrLayer.alpha = gf;
+    this.linkLayer.alpha = gf;
+    this.bubbleLayer.alpha = gf;
     this._updateMerger(sim.time);
     this._drawPlanets();
+    this._updateSystem(sim);
+  }
+
+  // ------------------------------------------------- star-system diagram
+  // Past a zoom threshold, a selected star opens as a screen-space system
+  // diagram: orbit rings, state-coloured planets, habitable-zone band, and
+  // (for the observer star) Earth's orbit marked.
+  _updateSystem(sim) {
+    const L = this._sysLayer;
+    if (!L) return;
+    L.removeChildren();
+    if (this.selected === null || this.scale < 0.05) return;
+    const s = sim.stars[this.selected];
+    if (!s) return;
+    if (this._sysSel !== this.selected) {
+      this._sysSel = this.selected;
+      this._earthMarked = false;
+    }
+    const [cx, cy] = this.worldToScreen(s.x, s.y);
+    const AU = 26;  // px per AU in the diagram
+    const g = new Graphics();
+    // habitable zone band (conservative-to-wide, from L ~ M^3.5)
+    const rHz = Math.pow(s.mass, 1.75);
+    const rN = 0.95 * rHz * AU, rW = 1.37 * rHz * AU;
+    g.circle(cx, cy, (rN + rW) / 2).stroke({
+      width: Math.max(2, rW - rN), color: 0x6effba, alpha: 0.10,
+    });
+    s.planets.forEach((st, i) => {
+      const R = 34 + i * 26;
+      g.circle(cx, cy, R).stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
+      const ang = i * 2.1 + sim.time * 0.002;
+      const px = cx + Math.cos(ang) * R, py = cy - Math.sin(ang) * R;
+      const dot = new Sprite(this.texDot1);
+      dot.anchor.set(0.5);
+      dot.tint = [0x8b93a6, 0x6effba, 0xffc460, 0x60cdff, 0x555a66][st] || 0x8b93a6;
+      dot.width = dot.height = 7;
+      dot.position.set(px, py);
+      L.addChild(dot);
+      // Earth: on the observer star, the first world that actually hosts
+      // life-and-up gets the white marker
+      if (this.selected === sim.observer && !this._earthMarked
+          && (st === 1 || st === 2 || st === 3)) {
+        this._earthMarked = true;
+        const ring = new Sprite(this.texRing);
+        ring.anchor.set(0.5);
+        ring.tint = 0xffffff;
+        ring.alpha = 0.9;
+        ring.width = ring.height = 14;
+        ring.position.set(px, py);
+        L.addChild(ring);
+      }
+    });
+    const core = new Sprite(this.texGlow);
+    core.anchor.set(0.5);
+    core.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
+    core.width = core.height = 18;
+    core.alpha = 0.9;
+    core.position.set(cx, cy);
+    L.addChild(g);
+    L.addChild(core);
     if (this.sim.time >= 10000) { /* survey complete banner handled in HUD */ }
   }
 

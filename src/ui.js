@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=11";
-import { T_END } from "./params.js?v=11";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=13";
+import { T_END } from "./params.js?v=13";
 
 export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
@@ -21,6 +21,7 @@ export class UI {
     this.cb = cb;           // {preset, reset, reseed, play, speed, param, tour, mute}
     this.playing = true;
     this.speedIdx = 1;
+    this._taxTick = 0;
     this.SPEEDS = [1, 4, 12, 36];
     this.activePreset = null;
     this.muted = false;
@@ -60,6 +61,8 @@ export class UI {
       </div>
       <div class="obs" id="sweepstat">re-simulate one factor across its range</div>
       <canvas id="sweepplot"></canvas>
+      <div class="head">Filter taxonomy</div>
+      <canvas id="taxplot"></canvas>
       <div class="head">Recent events</div>
       <div class="events" id="events"></div>
       <canvas id="graph"></canvas>
@@ -86,6 +89,7 @@ export class UI {
       sweepbtn: root.querySelector("#sweepbtn"),
       sweepstat: root.querySelector("#sweepstat"),
       sweepplot: root.querySelector("#sweepplot"),
+      taxplot: root.querySelector("#taxplot"),
     };
 
     // presets (with hover explanation cards)
@@ -212,6 +216,40 @@ export class UI {
     this.el.sweepstat.textContent = text;
   }
 
+  // ------------------------------------------------ filter taxonomy bars
+  _drawTax() {
+    const counts = { early: 0, late: 0, stellar: 0 };
+    for (const c of this.sim.civs) {
+      if (c.causeClass) counts[c.causeClass]++;
+    }
+    const cv = this.el.taxplot;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * devicePixelRatio) cv.width = w * devicePixelRatio;
+    if (cv.height !== h * devicePixelRatio) cv.height = h * devicePixelRatio;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const rows = [
+      ["early filter (suicide window)", counts.early, "#ffc460"],
+      ["late great filter", counts.late, "#ff7676"],
+      ["host-star death", counts.stellar, "#60cdff"],
+    ];
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    const bw = w - 150;
+    ctx.font = "11px system-ui";
+    rows.forEach(([label, n, col], i) => {
+      const y = 8 + i * 20;
+      ctx.fillStyle = "#1e2336";
+      ctx.fillRect(8, y, bw, 12);
+      ctx.fillStyle = col;
+      ctx.fillRect(8, y, Math.max(1, bw * n / max), 12);
+      ctx.fillStyle = "#c4cbdc";
+      ctx.fillText(label, 8 + bw + 6, y + 10);
+      ctx.fillStyle = "#06060e";
+      if (n > 0) ctx.fillText(String(n), 10, y + 10);
+    });
+  }
+
   setSweep(results, knob) {
     this._sweep = { results, knob };
     this._drawSweep();
@@ -316,6 +354,7 @@ export class UI {
       b.classList.toggle("active", PRESET_ORDER[i] === this.activePreset));
 
     this._drawGraph();
+    if (++this._taxTick % 60 === 0) this._drawTax();
   }
 
   _drawGraph() {

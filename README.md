@@ -151,6 +151,19 @@ Presets are *claims*, not difficulty levels:
   the galaxy five times across its range (same seed), plotting peak
   *detectable* civ count per value: a direct picture of which term of the
   Drake equation actually silences the sky.
+- **Star-system view** — zoom deep past a selected star and it opens as a
+  diagram: orbit rings, state-coloured planets, the habitable-zone band
+  (from L ≈ M^3.5), and a white ring marking Earth on the Sun's own system.
+  Galaxy-scale overlays (territory wash, chain links, radio bubbles) fade
+  out as you zoom in, so the diagram stays legible.
+- **Observer "you are here"** — a pulsing ring and chip mark our star at
+  R₀ = 8.2 kpc on the map, plus a scale bar in light-years that adapts to
+  zoom. (No expanding light-horizon bubble: light crosses the 50 kly galaxy
+  in ~50 kyr against a Myr–Gyr clock, so such a bubble would be instantly
+  full — the per-civ radio bubbles already carry the light-travel story.)
+- **Filter taxonomy** — a histogram of *which* filter did the killing in the
+  current run: early self-destruction (suicide window), late great filter,
+  or host-star death. The cause class is tagged in both engines.
 
 ## An honest account of accuracy
 
@@ -184,6 +197,7 @@ against actual world states — is exact.
 | scroll / trackpad swipe | zoom at cursor |
 | `+` `−`, `[` `]`, `0` | zoom in / out / fit the galaxy |
 | click a star | map inspector panel (python-style): spectrum, age, planets, civ biography; planets orbit the star, state-coloured |
+| zoom deep on a selected star | star-system diagram: orbits, planets, habitable zone, Earth ringed on the Sun |
 | `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
 | `space` | pause / resume |
 | `1`–`7` | scenario presets |

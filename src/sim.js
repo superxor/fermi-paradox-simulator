@@ -9,9 +9,9 @@ import {
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
   sfrFactor, SUN_R_LY, MERGER_T,
-} from "./params.js?v=11";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=11";
-import { RNG } from "./rng.js?v=11";
+} from "./params.js?v=13";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=13";
+import { RNG } from "./rng.js?v=13";
 
 const CELL = 2500.0;
 
@@ -234,7 +234,7 @@ export class Simulation {
     const cid = this.civs.length;
     const civ = {
       id: cid, home: si, colonies: [si], age: 0, alive: true,
-      born: this.time, extinct_at: null, cause: null,
+      born: this.time, extinct_at: null, cause: null, causeClass: null,
       peak_size: 1, next_col: 0,
     };
     this.civs.push(civ);
@@ -251,6 +251,9 @@ export class Simulation {
     civ.alive = false;
     civ.extinct_at = this.time;
     civ.cause = cause;
+    // taxonomy: which filter did the killing?
+    civ.causeClass = cause.startsWith("host star") ? "stellar"
+      : (civ.age < 100 ? "early" : "late");
     this.nDead += 1;
     for (const si of civ.colonies) {
       const s = this.stars[si];
