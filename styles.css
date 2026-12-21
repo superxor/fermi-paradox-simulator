@@ -29,13 +29,21 @@ html, body {
 .status.bad { border-color: #ff7676; color: #ff7676; }
 .status.dim { border-color: #303854; color: #a2aabe; }
 .obs { font-size: 12px; color: #a2aabe; margin: 2px 0; }
-.dossier {
-  display: none; margin: 8px 0 2px; padding: 8px 12px;
-  background: #181c2c; border: 2px solid #38405e; border-radius: 6px;
-  font-size: 12.5px; color: #c4cbdc;
+/* map inspector: python-style biography panel over the galaxy */
+#inspector {
+  position: absolute; top: 12px; left: 12px; display: none;
+  max-width: 360px; padding: 10px 14px; z-index: 4;
+  background: rgba(10, 12, 22, .88); border: 2px solid #38405e;
+  border-radius: 6px; font-size: 12.5px; line-height: 1.5; color: #c4cbdc;
 }
-.dossier.show { display: block; }
-.dossier b { color: #60cdff; }
+#inspector.show { display: block; }
+#inspector .i-title { font-weight: 700; color: #60cdff; font-size: 13.5px; }
+#inspector .i-dim { color: #a2aabe; }
+#inspector .i-life { color: #96dc82; }
+#inspector .i-intel { color: #ffc460; }
+#inspector .i-tech { color: #6effba; }
+#inspector .i-bad { color: #ff7676; }
+#inspector .i-alive { color: #6effba; font-weight: 700; }
 
 #zoombar { position: fixed; top: 10px; right: 392px; display: flex; gap: 6px; z-index: 5; }
 #zoombar button { width: 34px; height: 34px; padding: 0; font-size: 17px; line-height: 1; }

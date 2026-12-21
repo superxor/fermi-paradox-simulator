@@ -38,7 +38,6 @@ export class UI {
       <div class="status" id="status">SKY: empty</div>
       <div class="obs" id="obs1"></div>
       <div class="obs" id="obs2"></div>
-      <div class="dossier" id="dossier"></div>
       <div class="stats" id="stats"></div>
       <div class="head">Scenarios</div>
       <div class="presets" id="presets"></div>
@@ -56,7 +55,6 @@ export class UI {
       status: root.querySelector("#status"),
       obs1: root.querySelector("#obs1"),
       obs2: root.querySelector("#obs2"),
-      dossier: root.querySelector("#dossier"),
       stats: root.querySelector("#stats"),
       presets: root.querySelector("#presets"),
       sliders: root.querySelector("#sliders"),
@@ -138,29 +136,6 @@ export class UI {
       inp.value = Math.round(Math.min(1, Math.max(0, t)) * 1000);
       val.textContent = fmt(v);
     }
-  }
-
-  setDossier(s) {
-    const el = this.el.dossier;
-    if (!s) {
-      el.className = "dossier";
-      el.innerHTML = "";
-      return;
-    }
-    const PLANET = ["barren", "life", "intel", "tech", "sterile"];
-    const civ = s.civ >= 0 ? this.sim.civs[s.civ] : null;
-    const lines = [
-      `<b>${s.name}</b> · ${s.spec}-type · ${s.mass.toFixed(2)} M☉`,
-      `age ${Math.round(s.ageAt(this.sim.time))} Myr · [Fe/H] ${s.feh.toFixed(2)}`,
-      `habitable ${s.n_hab}: ${s.planets.map(p => PLANET[p]).join(", ") || "none"}`,
-      civ
-        ? (civ.alive
-          ? `civ #${civ.id} — alive, ${civ.age.toFixed(1)} Myr, ${civ.colonies.length} colonies`
-          : `civ #${civ.id} — extinct: ${civ.cause}`)
-        : (s.ruin ? "ruin of a dead empire" : s.colony ? "colony world" : "unclaimed"),
-    ];
-    el.innerHTML = lines.join("<br>");
-    el.className = "dossier show";
   }
 
   setActivePreset(name) {

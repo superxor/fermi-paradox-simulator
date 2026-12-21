@@ -107,6 +107,52 @@ const capEl = document.createElement("div");
 capEl.id = "caption";
 stage.appendChild(capEl);
 
+// map inspector: the python build draws the selected star's biography as a
+// panel over the map, not in the side HUD — mirror that here
+const inspEl = document.createElement("div");
+inspEl.id = "inspector";
+stage.appendChild(inspEl);
+
+function inspectorHTML(s) {
+  const PLANET = ["barren", "simple life", "intelligent life",
+    "tech civ (home)", "sterilised"];
+  const PCOL = ["i-dim", "i-life", "i-intel", "i-tech", "i-bad"];
+  const rows = [];
+  rows.push(`<div class="i-title">${s.name} — ${s.spec}-type star</div>`);
+  rows.push(`<div class="i-dim">age ${Math.round(s.ageAt(sim.time))} Myr · ` +
+    `main-sequence life ${Math.round(s.ms_life)} Myr</div>`);
+  rows.push(s.alive
+    ? `<div class="i-dim">status: main sequence</div>`
+    : `<div class="i-bad">status: dead remnant</div>`);
+  rows.push(`<div class="i-dim">habitable worlds: ${s.n_hab} · ` +
+    `[Fe/H] ${s.feh.toFixed(2)}</div>`);
+  s.planets.forEach((st, i) => {
+    rows.push(`<div class="${PCOL[st] || "i-dim"}">&nbsp;&nbsp;planet ` +
+      `${i + 1}: ${PLANET[st] || "?"}</div>`);
+  });
+  if (s.civ >= 0) {
+    const c = sim.civs[s.civ];
+    const role = c.home === s.idx ? "home world"
+      : (s.colony ? "colony" : "ruin");
+    if (c.alive) {
+      rows.push(`<div class="i-alive">civ #${c.id} (${role}) — alive, ` +
+        `${c.age.toFixed(1)} Myr old, ${c.colonies.length} star(s)</div>`);
+      rows.push(`<div class="i-dim">&nbsp;&nbsp;dossier: founded ` +
+        `T+${Math.round(c.born)} Myr · peak ${c.peak_size} star(s)</div>`);
+    } else {
+      rows.push(`<div class="i-bad">civ #${c.id} (${role}) — extinct at ` +
+        `${Math.round(c.extinct_at || 0)} Myr</div>`);
+      rows.push(`<div class="i-dim">&nbsp;&nbsp;dossier: founded ` +
+        `T+${Math.round(c.born)} Myr · died ` +
+        `T+${Math.round(c.extinct_at || 0)} Myr</div>`);
+      rows.push(`<div class="i-dim">&nbsp;&nbsp;cause: ${c.cause || "?"} · ` +
+        `lifespan ${Math.round((c.extinct_at || 0) - c.born)} Myr · ` +
+        `peak ${c.peak_size} star(s)</div>`);
+    }
+  }
+  return rows.join("");
+}
+
 function endTour() {
   tour = false;
   tourTarget = null;
@@ -149,7 +195,6 @@ stage.addEventListener("pointerup", e => {
   dragging = false;
   if (!moved) {
     view.selected = view.pick(e.clientX, e.clientY);
-    ui.setDossier(view.selected === null ? null : sim.stars[view.selected]);
   }
 });
 
@@ -238,12 +283,15 @@ function frame(now) {
 
   view.update(sim, now);
   ui.update();
-  // keep the dossier fresh (planet states age) without rebuilding every frame
-  if (++dossierTick % 30 === 0) {
-    ui.setDossier(view.selected === null ? null : sim.stars[view.selected]);
+  // refresh the map inspector: on selection change, else ~2 Hz (ages drift)
+  if (view.selected !== inspSel || ++inspTick % 30 === 0) {
+    inspSel = view.selected;
+    inspEl.innerHTML = view.selected === null
+      ? "" : inspectorHTML(sim.stars[view.selected]);
+    inspEl.className = view.selected === null ? "" : "show";
   }
 }
-let dossierTick = 0;
+let inspSel = null, inspTick = 0;
 requestAnimationFrame(frame);
 
 // debug handle (used by the browser-side smoke tests)
