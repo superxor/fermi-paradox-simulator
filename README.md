@@ -187,3 +187,8 @@ as-is — see *Deploy* below.
 This repository is itself a GitHub Pages site (root deploy). To fork and
 redeploy: push to your repo → Settings → Pages → *Deploy from a branch* →
 `main` / root. All module paths are relative, so any subpath works.
+
+GitHub Pages caches aggressively, so every module import carries a
+`?v=N` cache tag (and `index.html` tags its entry script). When you ship a
+change, bump the tag everywhere — `sed -i '' 's/?v=OLD/?v=NEW/g'` across
+`index.html` and `src/` — or browsers will keep running the old build.
