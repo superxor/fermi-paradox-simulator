@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=6";
-import { defaultParams, T_END } from "./params.js?v=6";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=6";
-import { UI } from "./ui.js?v=6";
-import { View } from "./render.js?v=6";
+import { Simulation } from "./sim.js?v=7";
+import { defaultParams, T_END } from "./params.js?v=7";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=7";
+import { UI } from "./ui.js?v=7";
+import { View } from "./render.js?v=7";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -180,7 +180,15 @@ stage.addEventListener("wheel", e => {
   view.zoomAt(f, e.clientX, e.clientY);
 }, { passive: false });
 
+// presses that begin on a UI overlay must not start a pan nor capture the
+// pointer (capture would retarget pointerup away from the button, killing
+// its click event)
+function onOverlay(e) {
+  return !!(e.target.closest && e.target.closest("#zoombar, #caption"));
+}
+
 stage.addEventListener("pointerdown", e => {
+  if (onOverlay(e)) return;
   dragging = true; dragStart = [e.clientX, e.clientY]; moved = false;
   endTour();  // manual navigation cancels the tour and its caption
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* synthetic ptr */ }
@@ -192,6 +200,7 @@ stage.addEventListener("pointermove", e => {
   if (moved) { view.pan(dx, dy); dragStart = [e.clientX, e.clientY]; }
 });
 stage.addEventListener("pointerup", e => {
+  if (onOverlay(e)) return;
   dragging = false;
   if (!moved) {
     view.selected = view.pick(e.clientX, e.clientY);

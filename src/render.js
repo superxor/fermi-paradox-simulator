@@ -6,8 +6,8 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=6";
-import { GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta } from "./params.js?v=6";
+} from "../vendor/pixi.min.js?v=7";
+import { GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta } from "./params.js?v=7";
 
 const BG = 0x06060e;
 
