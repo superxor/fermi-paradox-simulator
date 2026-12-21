@@ -15,6 +15,37 @@ sun-like star at ~8 kpc. That star is you.
 
 ![The Optimist scenario at T+1.7 Gyr: empires of a dozen hues spread over the Milky Way's truncated disc — 3,647 worlds under 26 living civs, 83 ruins left by 20 extinct ones — while our solar-circle observer hears a single radio signal and estimates N ≈ 44](screenshot.png)
 
+## Gallery
+
+**Civilization in the overlay** — a living empire's chain-link web across its
+claimed stars, with the biography panel open on its home world
+
+![Civ overlay: empire chain links and the civ dossier panel](docs/screenshots/01-civ-overlay.png)
+
+**Our own star system** — orbit rings, habitable-zone band, state-coloured
+planets, and Earth ringed on the Sun
+
+![SOL system diagram with Earth label](docs/screenshots/02-sol-system.png)
+
+**Merger under tilt** — the satellite's core arriving at the galactic centre,
+T+4.6 Gyr, inclined 22°
+
+![Merger at tilt](docs/screenshots/03-merger-tilt.png)
+
+**Photo mode** — letterbox, vignette, grade, every overlay hidden
+
+![Photo mode frame](docs/screenshots/04-photo-mode.png)
+
+**Sensitivity sweep + filter taxonomy** — which knob silences the sky (peak
+detectable civs vs civilisation lifetime), and which filter does the killing
+(early / late / host-star)
+
+![Sweep plot and taxonomy histogram](docs/screenshots/05-sweep-taxonomy.png)
+
+**Cinematic tour** — captions over a living empire at deep zoom
+
+![Tour caption over an empire](docs/screenshots/06-tour-caption.png)
+
 ---
 
 ## The Drake equation, as a simulation
