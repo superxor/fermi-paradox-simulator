@@ -210,34 +210,4 @@ against actual world states — is exact.
 | `r` / `n` | reset / new random seed |
 | ×1 ×4 ×12 ×36 | time warp (adaptive: yields the frame rather than janking) |
 
-## Under the hood
 
-Static ES modules, no build step, no runtime dependencies beyond vendored
-[PixiJS v8](https://pixijs.com) (MIT, WebGL batched sprites):
-
-```
-index.html     page shell          src/params.js   constants (mirrors the Python reference)
-styles.css     HUD styling         src/rng.js      seeded mulberry32
-src/sim.js     the engine          src/galaxy.js   IMF, disc, metallicity, GHZ
-src/presets.js the seven claims    src/render.js   Pixi renderer + camera
-src/ui.js      DOM HUD + graphs    src/main.js     loop, input, tour, audio
-```
-
-The JavaScript engine is a line-by-line port of the Python reference
-implementation: same constants, same per-step pipeline order, same tally
-semantics — so the browser and the terminal tell the same story.
-
-**Local run:** any static server works (`python3 -m http.server 8899`);
-ES modules require `http://`, not `file://`. GitHub Pages serves this folder
-as-is — see *Deploy* below.
-
-## Deploy
-
-This repository is itself a GitHub Pages site (root deploy). To fork and
-redeploy: push to your repo → Settings → Pages → *Deploy from a branch* →
-`main` / root. All module paths are relative, so any subpath works.
-
-GitHub Pages caches aggressively, so every module import carries a
-`?v=N` cache tag (and `index.html` tags its entry script). When you ship a
-change, bump the tag everywhere — `sed -i '' 's/?v=OLD/?v=NEW/g'` across
-`index.html` and `src/` — or browsers will keep running the old build.
