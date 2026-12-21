@@ -13,6 +13,8 @@ sun-like star at ~8 kpc. That star is you.
 
 **Live:** https://superxor.github.io/fermi-paradox-simulator/
 
+![Fresh start at T+0: the Milky Way before anyone is watching — central bar, truncated exponential disc, young stars tracing the two-arm density wave, and our own star at R₀ = 8.2 kpc. No empires yet; the galaxy first, the paradox later.](screenshot.png)
+
 ## Gallery
 
 **Civilization in the overlay** — a living empire's chain-link web across its
