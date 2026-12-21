@@ -365,12 +365,47 @@ export class View {
     this._links = g;
   }
 
+  // selected star's planets: small state-coloured dots on slow orbits, so
+  // "click a star" reveals something planetary, not just a label
+  _drawPlanets() {
+    if (!this._planetLayer) {
+      this._planetLayer = new Container();
+      this.world.addChild(this._planetLayer);
+    }
+    this._planetLayer.removeChildren();
+    if (this.selected === null) return;
+    const s = this.sim.stars[this.selected];
+    if (!s) return;
+    const COL = [0x8b93a6, 0x6effba, 0xffc460, 0x60cdff, 0x555a66];
+    // barren, life, intel, tech, sterile
+    const r0 = 26;
+    s.planets.forEach((st, i) => {
+      const ang = i * 2.1 + this.sim.time * 0.002;
+      const r = (r0 + i * 7) / this.scale;
+      const sp = new Sprite(this.texDot1);
+      sp.anchor.set(0.5);
+      sp.position.set(s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
+      sp.tint = COL[st] || COL[0];
+      sp.width = sp.height = 6 / this.scale;
+      this._planetLayer.addChild(sp);
+    });
+    const ring = new Sprite(this.texRing);
+    ring.anchor.set(0.5);
+    ring.position.set(s.x, s.y);
+    ring.tint = 0x60cdff;
+    ring.alpha = 0.45;
+    ring.width = ring.height =
+      (r0 + s.planets.length * 7 + 12) * 2 / this.scale;
+    this._planetLayer.addChild(ring);
+  }
+
   // ---------------------------------------------------------------- update
   update(sim, timeMs) {
     this.vw = this.app.screen.width;
     this.vh = this.app.screen.height;
     this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
     this._syncDynamic(false, timeMs);
+    this._drawPlanets();
     if (this.sim.time >= 10000) { /* survey complete banner handled in HUD */ }
   }
 

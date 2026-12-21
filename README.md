@@ -152,7 +152,8 @@ against actual world states — is exact.
 | drag | pan |
 | scroll / trackpad swipe | zoom at cursor |
 | `+` `−`, `[` `]`, `0` | zoom in / out / fit the galaxy |
-| click a star | dossier: spectrum, age, metallicity, planets, civ state |
+| click a star | dossier (spectrum, age, metallicity, civ state) + its planets orbit it, state-coloured |
+| `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
 | `space` | pause / resume |
 | `1`–`7` | scenario presets |
 | `t` | cinematic tour (camera glides between living empires) |
