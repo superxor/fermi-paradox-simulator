@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=13";
-import { defaultParams, T_END } from "./params.js?v=13";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=13";
-import { UI, SLIDERS } from "./ui.js?v=13";
-import { View } from "./render.js?v=13";
+import { Simulation } from "./sim.js?v=15";
+import { defaultParams, T_END } from "./params.js?v=15";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=15";
+import { UI, SLIDERS } from "./ui.js?v=15";
+import { View } from "./render.js?v=15";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -159,8 +159,13 @@ function inspectorHTML(s) {
 // --------------------------------------------- observer "you are here" layer
 const youChip = document.createElement("div");
 youChip.id = "youare";
-youChip.textContent = "☉ SOL — you are here";
+youChip.textContent = "☉ SOL · ⊕ Earth — you are here";
 stage.appendChild(youChip);
+const earthLab = document.createElement("div");
+earthLab.id = "earthlab";
+earthLab.textContent = "⊕ Earth";
+earthLab.style.display = "none";
+stage.appendChild(earthLab);
 const sbar = document.createElement("div");
 sbar.id = "scalebar";
 sbar.innerHTML = '<div id="sbarline"></div><span id="sbarlab"></span>';
@@ -178,6 +183,13 @@ function updateOverlays() {
       youChip.style.left = Math.max(8, Math.min(ox + 14, view.vw - 150)) + "px";
       youChip.style.top = Math.max(8, Math.min(oy - 28, view.vh - 30)) + "px";
     }
+  }
+  // Earth label tracks the ringed planet in the system diagram
+  const ep = view._earthPos;
+  earthLab.style.display = ep ? "" : "none";
+  if (ep) {
+    earthLab.style.left = Math.min(ep[0] + 11, view.vw - 70) + "px";
+    earthLab.style.top = Math.max(6, ep[1] - 22) + "px";
   }
   // scale bar: pick a round 1/2/5×10^n light-year length near 140 px
   const raw = 140 / view.scale;
@@ -234,7 +246,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=13", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=15", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {

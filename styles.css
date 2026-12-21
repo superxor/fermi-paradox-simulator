@@ -88,6 +88,11 @@ html, body {
   font-size: 11px; color: #60cdff; background: rgba(8, 10, 18, .85);
   border: 1px solid #282e46; border-radius: 4px; padding: 2px 7px;
 }
+#earthlab {
+  position: absolute; z-index: 4; pointer-events: none;
+  font-size: 11px; color: #68b0ff; background: rgba(8, 10, 18, .85);
+  border: 1px solid #282e46; border-radius: 4px; padding: 2px 7px;
+}
 #scalebar {
   position: absolute; right: 12px; bottom: 140px; z-index: 4;
   display: flex; align-items: center; gap: 7px; pointer-events: none;

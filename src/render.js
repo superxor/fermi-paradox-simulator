@@ -6,10 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=13";
+} from "../vendor/pixi.min.js?v=15";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
-} from "./params.js?v=13";
+} from "./params.js?v=15";
 
 const BG = 0x06060e;
 
@@ -592,13 +592,10 @@ export class View {
     const L = this._sysLayer;
     if (!L) return;
     L.removeChildren();
+    this._earthPos = null;
     if (this.selected === null || this.scale < 0.05) return;
     const s = sim.stars[this.selected];
     if (!s) return;
-    if (this._sysSel !== this.selected) {
-      this._sysSel = this.selected;
-      this._earthMarked = false;
-    }
     const [cx, cy] = this.worldToScreen(s.x, s.y);
     const AU = 26;  // px per AU in the diagram
     const g = new Graphics();
@@ -608,6 +605,12 @@ export class View {
     g.circle(cx, cy, (rN + rW) / 2).stroke({
       width: Math.max(2, rW - rN), color: 0x6effba, alpha: 0.10,
     });
+    // Earth: on the observer star, the first world that actually hosts
+    // life-and-up gets the white ring + label (recomputed every frame —
+    // the layer is rebuilt each frame, so one-shot flags would vanish)
+    const earthI = this.selected === sim.observer
+      ? s.planets.findIndex(st => st === 1 || st === 2 || st === 3)
+      : -1;
     s.planets.forEach((st, i) => {
       const R = 34 + i * 26;
       g.circle(cx, cy, R).stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
@@ -619,11 +622,7 @@ export class View {
       dot.width = dot.height = 7;
       dot.position.set(px, py);
       L.addChild(dot);
-      // Earth: on the observer star, the first world that actually hosts
-      // life-and-up gets the white marker
-      if (this.selected === sim.observer && !this._earthMarked
-          && (st === 1 || st === 2 || st === 3)) {
-        this._earthMarked = true;
+      if (i === earthI) {
         const ring = new Sprite(this.texRing);
         ring.anchor.set(0.5);
         ring.tint = 0xffffff;
@@ -631,6 +630,7 @@ export class View {
         ring.width = ring.height = 14;
         ring.position.set(px, py);
         L.addChild(ring);
+        this._earthPos = [px, py];   // DOM label tracks this dot
       }
     });
     const core = new Sprite(this.texGlow);
