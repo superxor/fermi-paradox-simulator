@@ -117,7 +117,10 @@ body.photo::before, body.photo::after {
 body.photo::before { top: 0; }
 body.photo::after { bottom: 0; }
 body.photo #hud, body.photo #graph, body.photo #zoombar,
-body.photo #caption, body.photo #inspector { display: none !important; }
+body.photo #caption, body.photo #inspector,
+body.photo #youare, body.photo #earthlab, body.photo #scalebar {
+  display: none !important;
+}
 body.photo #stage { right: 0; }
 body.photo #stage canvas { filter: saturate(1.12) contrast(1.06) brightness(1.03); }
 #shoot { display: none; position: fixed; top: calc(9vh + 10px); left: 12px; z-index: 70; }

@@ -6,10 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=15";
+} from "../vendor/pixi.min.js?v=17";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
-} from "./params.js?v=15";
+} from "./params.js?v=17";
 
 const BG = 0x06060e;
 
@@ -566,8 +566,16 @@ export class View {
 
   // ---------------------------------------------------------------- update
   update(sim, timeMs) {
-    this.vw = this.app.screen.width;
-    this.vh = this.app.screen.height;
+    // Pixi's resizeTo proved unreliable across CSS-driven stage resizes;
+    // sync the renderer to the host element explicitly
+    const host = this.app.canvas.parentElement;
+    const vw = host.clientWidth, vh = host.clientHeight;
+    if (vw !== this.vw || vh !== this.vh) {
+      this.app.renderer.resize(vw, vh);
+      this.vw = vw;
+      this.vh = vh;
+      this._applyCamera();   // keep the view centred across resizes
+    }
     this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
     this._syncDynamic(false, timeMs);
     if (this._sunRing) {

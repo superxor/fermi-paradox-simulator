@@ -5,7 +5,7 @@ import {
   GALAXY_R, BARREN,
   DISC_SCALE_LY, BAR_LEN_LY, BAR_SIG_LY, BAR_FRAC, BAR_ANGLE,
   BULGE_FRAC, BULGE_SIG_LY, ARM_FRAC, ARM_SIG, armTheta,
-} from "./params.js?v=15";
+} from "./params.js?v=17";
 
 export const LY_PER_KPC = 3086.0;
 const IMF_M_MIN = 0.08, IMF_M_MAX = 120.0;
