@@ -9,9 +9,9 @@ import {
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
   BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
   sfrFactor, SUN_R_LY,
-} from "./params.js?v=4";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=4";
-import { RNG } from "./rng.js?v=4";
+} from "./params.js?v=5";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=5";
+import { RNG } from "./rng.js?v=5";
 
 const CELL = 2500.0;
 
