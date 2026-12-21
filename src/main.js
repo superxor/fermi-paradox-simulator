@@ -79,7 +79,7 @@ const ui = new UI(document.getElementById("hud"), sim, {
   reset() { sim.reset(); view.selected = null; },
   reseed() { sim.reset(Math.floor(Math.random() * 1e9)); view.selected = null; },
   play() { ui.playing = !ui.playing; },
-  tour() { tour = !tour; tourTarget = null; tourHold = 0; },
+  tour() { if (tour) endTour(); else { tour = true; tourTarget = null; tourHold = 0; } },
   mute() { snd.toggle(); },
   param() { /* fp applies on reset; others live */ },
 });
@@ -87,6 +87,46 @@ const ui = new UI(document.getElementById("hud"), sim, {
 // ------------------------------------------------------------------ input
 const stage = document.getElementById("stage");
 let dragging = false, dragStart = null, moved = false;
+
+// on-screen zoom controls + tour caption, overlaid on the stage
+const zbar = document.createElement("div");
+zbar.id = "zoombar";
+zbar.innerHTML =
+  '<button id="zin" title="zoom in">+</button>' +
+  '<button id="zout" title="zoom out">&#8722;</button>' +
+  '<button id="zfit" title="fit the galaxy">fit</button>';
+stage.appendChild(zbar);
+document.getElementById("zin").addEventListener("click",
+  () => view.zoomAt(1.25, view.vw / 2, view.vh / 2));
+document.getElementById("zout").addEventListener("click",
+  () => view.zoomAt(1 / 1.25, view.vw / 2, view.vh / 2));
+document.getElementById("zfit").addEventListener("click", () => {
+  view.camX = 0; view.camY = 0; view._fit();
+});
+const capEl = document.createElement("div");
+capEl.id = "caption";
+stage.appendChild(capEl);
+
+function endTour() {
+  tour = false;
+  tourTarget = null;
+  tourHold = 0;
+  capEl.className = "";
+}
+function captionFor(s) {
+  if (s.civ >= 0) {
+    const c = sim.civs[s.civ];
+    capEl.textContent = c.alive
+      ? `tour · civ #${c.id} — alive · ${c.age.toFixed(0)} Myr · ` +
+        `${c.colonies.length} colonies (peak ${c.peak_size})`
+      : `tour · civ #${c.id} — extinct · ${c.cause}`;
+  } else {
+    capEl.textContent = `tour · ${s.name} — ${s.spec}-type · ` +
+      `${Math.round(s.ageAt(sim.time))} Myr` +
+      (s.ruin ? " · ruin of a dead empire" : s.colony ? " · colony world" : "");
+  }
+  capEl.className = "show";
+}
 
 stage.addEventListener("wheel", e => {
   e.preventDefault();
@@ -96,7 +136,7 @@ stage.addEventListener("wheel", e => {
 
 stage.addEventListener("pointerdown", e => {
   dragging = true; dragStart = [e.clientX, e.clientY]; moved = false;
-  tour = false;
+  endTour();  // manual navigation cancels the tour and its caption
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* synthetic ptr */ }
 });
 stage.addEventListener("pointermove", e => {
@@ -115,7 +155,7 @@ stage.addEventListener("pointerup", e => {
 
 window.addEventListener("keydown", e => {
   if (e.key === " ") { ui.playing = !ui.playing; e.preventDefault(); }
-  else if (e.key === "t") { tour = !tour; tourTarget = null; tourHold = 0; }
+  else if (e.key === "t") { if (tour) endTour(); else { tour = true; tourTarget = null; tourHold = 0; } }
   else if (e.key === "m") { snd.toggle(); }
   else if (e.key === "r") { sim.reset(); view.selected = null; }
   else if (e.key === "n") { sim.reset(Math.floor(Math.random() * 1e9)); view.selected = null; }
@@ -181,6 +221,7 @@ function frame(now) {
         const fit = Math.min(view.vw, view.vh) * 0.92 / (2 * 50000);
         tourTarget = [s.x, s.y,
           Math.min(Math.max(fit * 8, view._minScale()), view._maxScale())];
+        captionFor(s);
       }
     } else {
       const [tx, ty, ts] = tourTarget;

@@ -401,7 +401,7 @@ export class View {
 
   pick(sx, sy) {
     const [wx, wy] = this.screenToWorld(sx, sy);
-    let best = null, bd = 16 / this.scale;
+    let best = null, bd = 22 / this.scale;
     for (const s of this.sim.stars) {
       const d = Math.hypot(s.x - wx, s.y - wy);
       if (d < bd) { bd = d; best = s.idx; }

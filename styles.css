@@ -37,6 +37,17 @@ html, body {
 .dossier.show { display: block; }
 .dossier b { color: #60cdff; }
 
+#zoombar { position: fixed; top: 10px; right: 392px; display: flex; gap: 6px; z-index: 5; }
+#zoombar button { width: 34px; height: 34px; padding: 0; font-size: 17px; line-height: 1; }
+#zoombar #zfit { width: auto; padding: 0 10px; font-size: 12px; }
+#caption {
+  position: fixed; top: 12px; left: calc((100vw - 380px) / 2);
+  transform: translateX(-50%); display: none; max-width: 70%;
+  background: rgba(8, 10, 18, .88); border: 1px solid #38405e; border-radius: 6px;
+  padding: 7px 14px; font-size: 13px; color: #e8eef8; z-index: 5;
+}
+#caption.show { display: block; }
+
 .stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px;
   margin: 10px 0; font-size: 13px;
