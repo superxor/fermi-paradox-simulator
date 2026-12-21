@@ -6,8 +6,8 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=5";
-import { GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta } from "./params.js?v=5";
+} from "../vendor/pixi.min.js?v=6";
+import { GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta } from "./params.js?v=6";
 
 const BG = 0x06060e;
 
@@ -66,6 +66,15 @@ function ringTexture() {
     ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
     ctx.stroke();
   });
+}
+
+// Visual luminosity proxy: real spiral arms read because massive young stars
+// outshine the disc; dim the faint M/K majority so arms and bar pop.
+function starAlpha(s) {
+  const lum = s.mass >= 2.5 ? 1.0
+    : s.mass >= 1.04 ? 0.8
+    : s.mass >= 0.8 ? 0.65 : 0.42;
+  return (s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35) * lum;
 }
 
 // ------------------------------------------------------------- civ colours
@@ -197,7 +206,7 @@ export class View {
       sp.anchor.set(0.5);
       sp.position.set(s.x, s.y);
       sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-      sp.alpha = s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35;
+      sp.alpha = starAlpha(s);
       sp._lastAlive = s.alive;
       sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
       sp.width = sp.height = sp._px / this.scale;
@@ -250,7 +259,7 @@ export class View {
         sp.anchor.set(0.5);
         sp.position.set(s.x, s.y);
         sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-        sp.alpha = Math.min(1, 0.7 * s.bright + 0.3);
+        sp.alpha = starAlpha(s);
         sp._lastAlive = s.alive;
         sp._px = s.mass >= 2.5 ? 5 : 3;
         sp.width = sp.height = sp._px / this.scale;
@@ -262,7 +271,7 @@ export class View {
       const sp = this._starSprites[i], s = sim.stars[i];
       if (sp._lastAlive !== s.alive) {
         sp._lastAlive = s.alive;
-        sp.alpha = s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35;
+        sp.alpha = starAlpha(s);
       }
     }
     // colonies + ruins: rebuild sprite lists when claimed set changes,

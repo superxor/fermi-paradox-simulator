@@ -64,9 +64,20 @@ that the *habitability landscape* has realistic structure:
 - **Red-dwarf penalty** — flare activity and tidal locking halve the habitability
   factor for M dwarfs, reflecting current astrobiological debate rather than
   settling it.
-- **Spiral structure** — an exponential disc with two logarithmic spiral arms
-  plus a central bulge, so density (and therefore civilization clustering)
-  traces the arms you see on screen.
+- **Milky Way structure** — a boxy/peanut bulge (~3 % of stars), a central
+  bar (~4 kpc half-length, ~10 % of stars), and an exponential disc with a
+  ~3.4 kpc scale length truncated at the visible rim (~16 kpc). The observer
+  sits at the solar circle, R₀ = 8.2 kpc.
+- **Arms as a density wave** — two major log-spiral arms wound at a ~17°
+  pitch. Only young stars (<3 Gyr) trace them tightly; old stars sit in the
+  smooth disc — which is why real spiral arms look patchy and blue rather
+  than like painted swirls.
+- **Star-formation history** — steady disc SFR, a merger-driven starburst
+  around ~4.7 Gyr (the Milky Way / Andromeda encounter), then a long decline
+  as the gas runs down. Newborn stars join the young, arm-tracing population.
+- **Luminosity-weighted rendering** — faint M/K dwarfs are drawn dimmer so
+  massive young stars dominate the picture, the way they do in real images
+  of spiral galaxies.
 - **Time** — stars are born across the survey with ages sampled from a disc
   age distribution, so young systems with unsettled planets keep entering the
   pool while old ones die.
