@@ -40,6 +40,7 @@ html, body {
 #inspector .i-title { font-weight: 700; color: #60cdff; font-size: 13.5px; }
 #inspector .i-dim { color: #a2aabe; }
 #inspector .i-life { color: #96dc82; }
+#inspector .i-oxy { color: #4fd6a0; }
 #inspector .i-intel { color: #ffc460; }
 #inspector .i-tech { color: #6effba; }
 #inspector .i-bad { color: #ff7676; }

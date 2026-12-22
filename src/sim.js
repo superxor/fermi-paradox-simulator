@@ -4,14 +4,14 @@
 // formation; observer-vs-SETI bands.
 import {
   DT, T_END, GALAXY_R, EXPANSION_INTERVAL,
-  RATE_LIFE, RATE_INTEL, RATE_TECH,
+  RATE_LIFE, RATE_OXY, RATE_INTEL, RATE_TECH,
   REC_INTERVAL, C_LY_PER_MYR, EXP_BUDGET, EXP_CANDIDATES,
   SFR_PER_MYR, EXT_RESET, SUICIDE_WINDOW,
-  BARREN, LIFE, INTEL, TECH, STERILE, radioWindow,
+  BARREN, LIFE, OXY, INTEL, TECH, STERILE, radioWindow,
   sfrFactor, SUN_R_LY, MERGER_T,
-} from "./params.js?v=17";
-import { generateGalaxy, makeStar } from "./galaxy.js?v=17";
-import { RNG } from "./rng.js?v=17";
+} from "./params.js?v=18";
+import { generateGalaxy, makeStar } from "./galaxy.js?v=18";
+import { RNG } from "./rng.js?v=18";
 
 const CELL = 2500.0;
 
@@ -48,6 +48,7 @@ export class Simulation {
       if (s.alive && s.planets.some(st => st === BARREN)) this.abiPool.push(s.idx);
     }
     this.lifePool = [];
+    this.oxyPool = [];
     this.intelPool = [];
 
     this.time = 0;
@@ -175,7 +176,11 @@ export class Simulation {
     for (const s of this.stars) {
       if (!s.n_hab) continue;
       let hasLife = false;
-      for (const st of s.planets) if (st === LIFE) { hasLife = true; break; }
+      for (const st of s.planets) {
+        if (st === LIFE || st === OXY || st === INTEL || st === TECH) {
+          hasLife = true; break;
+        }
+      }
       if (hasLife && Math.hypot(s.x - obs.x, s.y - obs.y) <= 30) bio30++;
     }
     const win = radioWindow(this.params);
@@ -200,7 +205,7 @@ export class Simulation {
     this._gridRemove(s.idx, s.x, s.y);
     for (let pi = 0; pi < s.planets.length; pi++) {
       const st = s.planets[pi];
-      if (st === LIFE) this.nLife -= 1;
+      if (st === LIFE || st === OXY) this.nLife -= 1;
       else if (st === INTEL || st === TECH) { this.nLife -= 1; this.nIntel -= 1; }
       s.planets[pi] = STERILE;
     }
@@ -367,13 +372,35 @@ export class Simulation {
       this.intelPool = keep;
     }
 
-    // 3. life -> intel, with mass-extinction resets
-    const pIntel = p.fi * RATE_INTEL * dt;
+    // 3. life -> oxygenation (the gate: minds need an oxidised atmosphere
+    //    first), then oxygenated -> intelligent; both stages carry
+    //    mass-extinction resets
+    const pOx = RATE_OXY * dt;
     if (this.lifePool.length) {
       const keep = [];
       for (const e of this.lifePool) {
         const s = this.stars[e[0]];
         if (s.planets[e[1]] !== LIFE) continue;
+        if (this.rng.random() < EXT_RESET * dt) {
+          s.planets[e[1]] = BARREN;
+          this.nLife -= 1;
+          this._log(`mass extinction on ${s.name} resets life`);
+          continue;
+        }
+        if (pOx > 0 && this.rng.random() < pOx) {
+          s.planets[e[1]] = OXY;   // n_life unchanged: oxygenated still has life
+          this.oxyPool.push(e);
+        } else keep.push(e);
+      }
+      this.lifePool = keep;
+    }
+    // oxygenated -> intelligent
+    const pIntel = p.fi * RATE_INTEL * dt;
+    if (this.oxyPool.length) {
+      const keep = [];
+      for (const e of this.oxyPool) {
+        const s = this.stars[e[0]];
+        if (s.planets[e[1]] !== OXY) continue;
         if (this.rng.random() < EXT_RESET * dt) {
           s.planets[e[1]] = BARREN;
           this.nLife -= 1;
@@ -386,7 +413,7 @@ export class Simulation {
           this.intelPool.push(e);
         } else keep.push(e);
       }
-      this.lifePool = keep;
+      this.oxyPool = keep;
     }
 
     // 4. abiogenesis (ramped, per-star life_factor)

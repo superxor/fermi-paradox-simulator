@@ -4,6 +4,7 @@ export const T_END = 10000;            // Myr — survey horizon
 export const GALAXY_R = 50000;         // ly — disc radius
 export const EXPANSION_INTERVAL = 0.5; // Myr between expansion attempts
 export const RATE_LIFE = 1 / 900;
+export const RATE_OXY = 1 / 1500;  // oxygenation gate (life -> oxygenated)
 export const RATE_INTEL = 1 / 1200;
 export const RATE_TECH = 1 / 600;
 export const REC_INTERVAL = 40;        // Myr between stat records
@@ -15,7 +16,15 @@ export const EXP_BUDGET = 4;           // colony ships per civ per tick
 export const EXP_CANDIDATES = 5;       // target stars probed per ship
 
 // planet states
-export const BARREN = 0, LIFE = 1, INTEL = 2, TECH = 3, STERILE = 4;
+export const BARREN = 0, LIFE = 1, OXY = 2, INTEL = 3, TECH = 4, STERILE = 5;
+
+// ---- galactic dynamics (render-side analytic advection) ----
+export const V_FLAT_LY = 733.9;   // flat rotation curve, ly/Myr (~220 km/s)
+export const R_ROT_LY = 4629.0;   // solid-body rise inside ~1.5 kpc
+export const OMEGA_P = 0.0409;    // bar / arm pattern speed, rad/Myr (~40 km/s/kpc)
+export function omegaOf(r) {
+  return r < R_ROT_LY ? V_FLAT_LY / R_ROT_LY : V_FLAT_LY / r;
+}
 
 export function defaultParams() {
   return {

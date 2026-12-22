@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=17";
-import { defaultParams, T_END } from "./params.js?v=17";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=17";
-import { UI, SLIDERS } from "./ui.js?v=17";
-import { View } from "./render.js?v=17";
+import { Simulation } from "./sim.js?v=18";
+import { defaultParams, T_END } from "./params.js?v=18";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=18";
+import { UI, SLIDERS } from "./ui.js?v=18";
+import { View } from "./render.js?v=18";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -117,9 +117,9 @@ inspEl.id = "inspector";
 stage.appendChild(inspEl);
 
 function inspectorHTML(s) {
-  const PLANET = ["barren", "simple life", "intelligent life",
+  const PLANET = ["barren", "simple life", "oxygenated", "intelligent life",
     "tech civ (home)", "sterilised"];
-  const PCOL = ["i-dim", "i-life", "i-intel", "i-tech", "i-bad"];
+  const PCOL = ["i-dim", "i-life", "i-oxy", "i-intel", "i-tech", "i-bad"];
   const rows = [];
   rows.push(`<div class="i-title">${s.name} — ${s.spec}-type star</div>`);
   rows.push(`<div class="i-dim">age ${Math.round(s.ageAt(sim.time))} Myr · ` +
@@ -176,7 +176,8 @@ let sbarLast = -1;
 function updateOverlays() {
   const obs = sim.stars[sim.observer];
   if (obs) {
-    const [ox, oy] = view.worldToScreen(obs.x, obs.y);
+    const dp = view.dispOf(sim.observer);
+    const [ox, oy] = view.worldToScreen(dp[0], dp[1]);
     const on = ox > -40 && ox < view.vw + 40 && oy > -40 && oy < view.vh + 40;
     youChip.style.display = on ? "" : "none";
     if (on) {
@@ -246,7 +247,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=17", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=18", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {
@@ -387,7 +388,8 @@ function frame(now) {
           ? sim.stars[cands[Math.floor(Math.random() * cands.length)].home]
           : sim.stars[Math.floor(Math.random() * sim.stars.length)];
         const fit = Math.min(view.vw, view.vh) * 0.92 / (2 * 50000);
-        tourTarget = [s.x, s.y,
+        const dp = view.dispOf(s.idx);
+        tourTarget = [dp[0], dp[1],
           Math.min(Math.max(fit * 8, view._minScale()), view._maxScale())];
         captionFor(s);
       }

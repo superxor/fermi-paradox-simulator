@@ -6,10 +6,10 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=17";
+} from "../vendor/pixi.min.js?v=18";
 import {
-  GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T,
-} from "./params.js?v=17";
+  GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
+} from "./params.js?v=18";
 
 const BG = 0x06060e;
 
@@ -77,6 +77,23 @@ function starAlpha(s) {
     : s.mass >= 1.04 ? 0.8
     : s.mass >= 0.8 ? 0.65 : 0.42;
   return (s.alive ? Math.min(1, 0.7 * s.bright + 0.3) : 0.35) * lum;
+}
+
+// Analytic galactic advection (render-side, costs the sim nothing):
+// disc stars ride the rotation curve, θ = θ0 + Ω(R)·t; stars born later
+// join the arm pattern at their birth phase, then drift through it at
+// Ω(R) − Ωp (density-wave semantics). Bar/bulge stars ride the rotating
+// pattern frame. Positions here are display-only; sim bookkeeping keeps
+// birth radii/angles.
+function displaced(s, t) {
+  if (s.frame) {
+    // bar/bulge: rigid pattern rotation from the star's own birth time
+    const a = OMEGA_P * (t - (s.born_t || 0));
+    const ca = Math.cos(a), sa = Math.sin(a);
+    return [s.x * ca - s.y * sa, s.x * sa + s.y * ca];
+  }
+  const th = s.theta0 + s.omega * t + s.born_t * (OMEGA_P - s.omega);
+  return [s.r * Math.cos(th), s.r * Math.sin(th)];
 }
 
 // ------------------------------------------------------------- civ colours
@@ -157,9 +174,13 @@ export class View {
     this.bubbleLayer = new Container();
     this.linkLayer = new Container();
     this.sunLayer = new Container();
+    this.dustLayer = new Container();
     this.world.addChild(this.nebulaLayer, this.terrLayer, this.starLayer,
-      this.ruinLayer, this.colonyLayer, this.bubbleLayer, this.linkLayer,
-      this.sunLayer);
+      this.dustLayer, this.ruinLayer, this.colonyLayer, this.bubbleLayer,
+      this.linkLayer, this.sunLayer);
+    this._nebulaSprites = [];
+    this._dustSprites = [];
+    this._terrSprites = [];
 
     // textures (screen-fixed sprites use small px radii)
     this.texDot1 = dotTexture(2, 0.5);
@@ -168,6 +189,19 @@ export class View {
     this.texHalo = dotTexture(6, 0.15, 0.30);
     this.texBlob = blobTexture();
     this.texRing = ringTexture();
+
+    // birth-sparkle pool (one-shot flashes where new stars ignite)
+    this._sparks = [];
+    for (let i = 0; i < 48; i++) {
+      const sp = new Sprite(this.texGlow);
+      sp.anchor.set(0.5);
+      sp.tint = 0xbfe8ff;
+      sp.blendMode = "add";
+      sp._px = 12;
+      sp.visible = false;
+      this.sunLayer.addChild(sp);
+      this._sparks.push(sp);
+    }
 
     // nebulae (physical size, world units)
     const rngN = (() => { // fixed seed, stable across runs
@@ -195,10 +229,40 @@ export class View {
       const sp = new Sprite(this.texBlob);
       sp.anchor.set(0.5);
       sp.width = sp.height = rad * 2;
-      sp.tint = rngN() < 0.5 ? 0xff6e96 : 0x6e96ff;
-      sp._aBase = rngN() < 0.5 ? 0.09 : 0.07;
+      const pink = rngN() < 0.5;
+      sp.tint = pink ? 0xff6e96 : 0x6e96ff;
+      if (pink) sp.blendMode = "add";   // HII knots glow; blue dust does not
+      sp._aBase = pink ? 0.09 : 0.07;
+      sp._nr = r;
+      sp._nth = theta;
       this.place(sp, x, y);
       this.nebulaLayer.addChild(sp);
+      this._nebulaSprites.push(sp);
+    }
+    // dust lanes: dark, elongated splats hugging the inner arm edge.
+    // confined to r > ARM_R0 — inside the arm detach radius armTheta()
+    // clamps to a constant angle, which would stack the dust into spokes
+    for (let i = 0; i < 170; i++) {
+      const r = 12600 + rngN() * 11400;
+      const arm = rngN() < 0.5 ? 0 : 1;
+      const theta = armTheta(r, arm) - 0.07 + rngN() * 0.05;
+      const sp = new Sprite(this.texBlob);
+      sp.anchor.set(0.5);
+      sp.width = 1900 + rngN() * 1700;
+      sp.height = sp.width * 0.42;
+      // align the long axis with the local log-spiral tangent so the splats
+      // read as a lane hugging the arm, not a row of horizontal smudges
+      const m = ARM_TAN;
+      sp.rotation = Math.atan2(Math.sin(theta) + m * Math.cos(theta),
+                               Math.cos(theta) - m * Math.sin(theta));
+      sp.tint = 0x4a4a58;
+      sp.alpha = 0.55;
+      sp.blendMode = "multiply";
+      sp._nr = r;
+      sp._nth = theta;
+      this.place(sp, r * Math.cos(theta), r * Math.sin(theta));
+      this.dustLayer.addChild(sp);
+      this._dustSprites.push(sp);
     }
 
     // "you are here": a pulsing ring on the observer star
@@ -217,7 +281,16 @@ export class View {
 
   _placeSun() {
     const obs = this.sim.stars[this.sim.observer];
-    if (obs && this._sunRing) this.place(this._sunRing, obs.x, obs.y);
+    if (obs && this._sunRing) {
+      const p = displaced(obs, this.sim.time);
+      this.place(this._sunRing, p[0], p[1]);
+    }
+  }
+
+  // display position of a star under analytic advection (for overlays/picking)
+  dispOf(idx) {
+    const s = this.sim.stars[idx];
+    return s ? displaced(s, this.sim.time) : [0, 0];
   }
 
   worldToScreen(x, y) {
@@ -229,19 +302,30 @@ export class View {
   _rebuildStars() {
     this.starLayer.removeChildren();
     this._starSprites = [];
-    for (const s of this.sim.stars) {
+    this.sim.stars.forEach((s, i) => {
       const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
       sp.anchor.set(0.5);
-      sp.position.set(s.x, s.y);
       sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
       sp._aBase = starAlpha(s);
       sp._lastAlive = s.alive;
+      sp._star = i;
       sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
       sp.width = sp.height = sp._px / this.scale;
-      this.place(sp, s.x, s.y);
+      // bloom halo on the massive young stars that light the arms
+      if (s.mass >= 8) {
+        const h = new Sprite(this.texGlow);
+        h.anchor.set(0.5);
+        h.tint = sp.tint;
+        h.alpha = 0.16;
+        h.blendMode = "add";
+        h._px = sp._px * 6;
+        h.width = h.height = h._px / this.scale;
+        this.starLayer.addChild(h);
+        sp._halo = h;
+      }
       this.starLayer.addChild(sp);
       this._starSprites.push(sp);
-    }
+    });
   }
 
   _fit() {
@@ -263,6 +347,9 @@ export class View {
     for (const sp of this._starSprites) {
       const w = sp._px / this.scale;
       sp.width = sp.height = w;
+      if (sp._halo) {
+        sp._halo.width = sp._halo.height = sp._halo._px / this.scale;
+      }
     }
     if (this._sunRing) {
       const w = this._sunRing._px / this.scale;
@@ -295,21 +382,14 @@ export class View {
         sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
         sp._aBase = starAlpha(s);
         sp._lastAlive = s.alive;
+        sp._star = i;
         sp._px = s.mass >= 2.5 ? 5 : 3;
         sp.width = sp.height = sp._px / this.scale;
-        this.place(sp, s.x, s.y);
         this.starLayer.addChild(sp);
         this._starSprites.push(sp);
       }
     }
-    for (let i = 0; i < this._starSprites.length; i++) {
-      const sp = this._starSprites[i], s = sim.stars[i];
-      if (sp._lastAlive !== s.alive) {
-        sp._lastAlive = s.alive;
-        sp._aBase = starAlpha(s);
-        this.place(sp, sp._wx, sp._wy);
-      }
-    }
+
     // colonies + ruins: rebuild sprite lists when claimed set changes,
     // throttled so high time-warp does not rebuild the layer every frame
     const due = force || nowMs - (this._lastTerr || -1e9) > 150;
@@ -321,6 +401,7 @@ export class View {
       this.terrLayer.removeChildren();
       this._colonySprites = [];
       this._ruinSprites = [];
+      this._terrSprites = [];
       for (const s of sim.stars) {
         if (s.civ < 0) continue;
         const col = civColor(s.civ);
@@ -330,6 +411,7 @@ export class View {
           sp.tint = col;
           sp._aBase = 0.55;
           sp._px = 4;
+          sp._star = s.idx;
           this.place(sp, s.x, s.y);
           this.ruinLayer.addChild(sp);
           this._ruinSprites.push(sp);
@@ -339,19 +421,23 @@ export class View {
           glow.tint = col;
           glow._aBase = 0.55;
           glow._px = 14;
+          glow._star = s.idx;
           const core = new Sprite(this.texDot1);
           core.anchor.set(0.5);
           core.tint = col;
           core._px = 4;
+          core._star = s.idx;
           const terr = new Sprite(this.texBlob);
           terr.anchor.set(0.5);
           terr.tint = col;
           terr._aBase = 0.05;
+          terr._star = s.idx;
           terr.width = terr.height = 2400;  // physical splat
           this.place(glow, s.x, s.y);
           this.place(core, s.x, s.y);
           this.place(terr, s.x, s.y);
           this.terrLayer.addChild(terr);
+          this._terrSprites.push(terr);
           this.colonyLayer.addChild(glow, core);
           this._colonySprites.push([glow, core]);
         }
@@ -379,6 +465,91 @@ export class View {
     return this.sim.nClaimed + ":" + this.sim.nRuins;
   }
 
+  // ------------------------------------------------------- analytic advection
+  // Display-only pass: every frame, re-place stars, gas tracers and colony
+  // furniture at their advected positions. The sim keeps birth coordinates;
+  // only what the camera sees moves.
+  _advect(t, nowMs) {
+    const sim = this.sim;
+    const dt = this._lastAdv === undefined
+      ? 0 : Math.min(0.1, (nowMs - this._lastAdv) / 1000);
+    this._lastAdv = nowMs;
+
+    // stars ride the rotation curve; bar/bulge ride the pattern frame
+    for (let i = 0; i < this._starSprites.length; i++) {
+      const sp = this._starSprites[i], s = sim.stars[i];
+      if (!s) continue;
+      if (sp._lastAlive !== s.alive) {
+        sp._lastAlive = s.alive;
+        sp._aBase = starAlpha(s);
+      }
+      const p = displaced(s, t);
+      this.place(sp, p[0], p[1]);
+      if (sp._halo) this.place(sp._halo, p[0], p[1]);
+    }
+    // HII knots and dust lanes trace the gas: they ride the rotating
+    // density-wave pattern rigidly (that is what keeps the arms from
+    // winding up — stars shear past them instead)
+    const pa = OMEGA_P * t;
+    for (const arr of [this._nebulaSprites, this._dustSprites]) {
+      for (const sp of arr) {
+        const th = sp._nth + pa;
+        this.place(sp, sp._nr * Math.cos(th), sp._nr * Math.sin(th));
+      }
+    }
+    // territory wash, ruins and colony glows follow their home star
+    const follow = (sp) => {
+      const s = sim.stars[sp._star];
+      if (!s) return;
+      const p = displaced(s, t);
+      this.place(sp, p[0], p[1]);
+    };
+    for (const sp of this._terrSprites) follow(sp);
+    for (const sp of this._ruinSprites) follow(sp);
+    for (const [glow, core] of this._colonySprites) {
+      const s = sim.stars[glow._star];
+      if (!s) continue;
+      const p = displaced(s, t);
+      this.place(glow, p[0], p[1]);
+      this.place(core, p[0], p[1]);
+    }
+    this._placeSun();
+    this._sparkles(sim, t, dt);
+  }
+
+  // birth sparkles: each newly formed star flashes where it ignited, so the
+  // SFR curve becomes visible — a calm trickle normally, a spark storm in the
+  // merger starburst
+  _sparkles(sim, t, dt) {
+    const n = sim.stars.length;
+    if (this._sparkSeen === undefined) this._sparkSeen = n;
+    if (n > this._sparkSeen) {
+      for (let i = this._sparkSeen; i < n; i++) {
+        const q = this._sparks.find(sp => !sp.visible);
+        if (!q) break;
+        const s = sim.stars[i];
+        const p = displaced(s, t);
+        q._age = 0;
+        q.visible = true;
+        q._px = 8 + Math.random() * 10;
+        q.x = p[0]; q.y = p[1];
+        q.alpha = 0.7;
+      }
+      this._sparkSeen = n;
+    } else if (n < this._sparkSeen) {
+      this._sparkSeen = n;   // reset / reseed
+    }
+    for (const sp of this._sparks) {
+      if (!sp.visible) continue;
+      sp._age += dt;
+      const f = sp._age / 0.9;
+      if (f >= 1) { sp.visible = false; continue; }
+      sp.alpha = 0.7 * (1 - f);
+      sp.width = sp.height = (sp._px * (0.6 + 1.8 * f)) / this.scale;
+      this.place(sp, sp.x, sp.y);
+    }
+  }
+
   _applySpritePx(list) {
     for (const sp of list) {
       if (sp._px) sp.width = sp.height = sp._px / this.scale;
@@ -396,12 +567,13 @@ export class View {
       const rLy = civ.age * C_LY_PER_MYR;
       if (rLy < 50) continue;
       const h = sim.stars[civ.home];
+      const hp = displaced(h, sim.time);
       const sp = new Sprite(this.texRing);
       sp.anchor.set(0.5);
       sp.tint = 0xbeD7ff;
       sp._aBase = 0.35;
       sp.width = sp.height = rLy * 2;
-      this.place(sp, h.x, h.y);
+      this.place(sp, hp[0], hp[1]);
       this.bubbleLayer.addChild(sp);
       this._bubbles.push(sp);
     }
@@ -418,12 +590,13 @@ export class View {
     const g = new Graphics();
     const col = civColor(s.civ);
     const lw = 1.5 / this.scale;
-    const p0 = this.project(this.sim.stars[civ.colonies[0]].x,
-                            this.sim.stars[civ.colonies[0]].y);
+    const dp = (st) => displaced(this.sim.stars[st], this.sim.time);
+    let q = dp(civ.colonies[0]);
+    const p0 = this.project(q[0], q[1]);
     g.moveTo(p0[0], p0[1]);
     for (let i = 1; i < civ.colonies.length; i++) {
-      const p = this.project(this.sim.stars[civ.colonies[i]].x,
-                             this.sim.stars[civ.colonies[i]].y);
+      q = dp(civ.colonies[i]);
+      const p = this.project(q[0], q[1]);
       g.lineTo(p[0], p[1]);
     }
     g.stroke({ width: lw, color: col, alpha: 0.35 });
@@ -442,9 +615,10 @@ export class View {
     if (this.selected === null) return;
     const s = this.sim.stars[this.selected];
     if (!s) return;
-    const COL = [0x8b93a6, 0x6effba, 0xffc460, 0x60cdff, 0x555a66];
-    // barren, life, intel, tech, sterile
+    const COL = [0x8b93a6, 0x6effba, 0x4fd6a0, 0xffc460, 0x60cdff, 0x555a66];
+    // barren, life, oxygenated, intel, tech, sterile
     const r0 = 26;
+    const sp0 = displaced(s, this.sim.time);
     s.planets.forEach((st, i) => {
       const ang = i * 2.1 + this.sim.time * 0.002;
       const r = (r0 + i * 7) / this.scale;
@@ -452,7 +626,7 @@ export class View {
       sp.anchor.set(0.5);
       sp.tint = COL[st] || COL[0];
       sp.width = sp.height = 6 / this.scale;
-      this.place(sp, s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
+      this.place(sp, sp0[0] + Math.cos(ang) * r, sp0[1] + Math.sin(ang) * r);
       this._planetLayer.addChild(sp);
     });
     const ring = new Sprite(this.texRing);
@@ -461,7 +635,7 @@ export class View {
     ring._aBase = 0.45;
     ring.width = ring.height =
       (r0 + s.planets.length * 7 + 12) * 2 / this.scale;
-    this.place(ring, s.x, s.y);
+    this.place(ring, sp0[0], sp0[1]);
     this._planetLayer.addChild(ring);
   }
 
@@ -488,8 +662,8 @@ export class View {
 
   reproject() {
     for (const layer of [this.nebulaLayer, this.starLayer, this.terrLayer,
-                         this.ruinLayer, this.colonyLayer, this.bubbleLayer,
-                         this.sunLayer]) {
+                         this.dustLayer, this.ruinLayer, this.colonyLayer,
+                         this.bubbleLayer, this.sunLayer]) {
       layer.sortableChildren = true;
       for (const sp of layer.children) {
         if (sp._wx !== undefined) this.place(sp, sp._wx, sp._wy);
@@ -578,6 +752,7 @@ export class View {
     }
     this._pulse = 1 + 0.25 * Math.sin(timeMs * 0.004);
     this._syncDynamic(false, timeMs);
+    this._advect(sim.time, timeMs);
     if (this._sunRing) {
       this._sunRing.alpha = 0.55 + 0.3 * Math.sin(timeMs * 0.004);
     }
@@ -604,7 +779,8 @@ export class View {
     if (this.selected === null || this.scale < 0.05) return;
     const s = sim.stars[this.selected];
     if (!s) return;
-    const [cx, cy] = this.worldToScreen(s.x, s.y);
+    const sp0 = displaced(s, sim.time);
+    const [cx, cy] = this.worldToScreen(sp0[0], sp0[1]);
     const AU = 26;  // px per AU in the diagram
     const g = new Graphics();
     // habitable zone band (conservative-to-wide, from L ~ M^3.5)
@@ -617,7 +793,8 @@ export class View {
     // life-and-up gets the white ring + label (recomputed every frame —
     // the layer is rebuilt each frame, so one-shot flags would vanish)
     const earthI = this.selected === sim.observer
-      ? s.planets.findIndex(st => st === 1 || st === 2 || st === 3)
+      ? s.planets.findIndex(st => st === 1 || st === 2 || st === 3
+        || st === 4)
       : -1;
     s.planets.forEach((st, i) => {
       const R = 34 + i * 26;
@@ -626,7 +803,8 @@ export class View {
       const px = cx + Math.cos(ang) * R, py = cy - Math.sin(ang) * R;
       const dot = new Sprite(this.texDot1);
       dot.anchor.set(0.5);
-      dot.tint = [0x8b93a6, 0x6effba, 0xffc460, 0x60cdff, 0x555a66][st] || 0x8b93a6;
+      dot.tint = [0x8b93a6, 0x6effba, 0x4fd6a0, 0xffc460, 0x60cdff,
+        0x555a66][st] || 0x8b93a6;
       dot.width = dot.height = 7;
       dot.position.set(px, py);
       L.addChild(dot);
@@ -680,8 +858,10 @@ export class View {
   pick(sx, sy) {
     const [wx, wy] = this.screenToWorld(sx, sy);
     let best = null, bd = 22 / this.scale;
+    const t = this.sim.time;
     for (const s of this.sim.stars) {
-      const d = Math.hypot(s.x - wx, s.y - wy);
+      const p = displaced(s, t);
+      const d = Math.hypot(p[0] - wx, p[1] - wy);
       if (d < bd) { bd = d; best = s.idx; }
     }
     return best;

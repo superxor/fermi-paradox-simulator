@@ -114,7 +114,13 @@ that the *habitability landscape* has realistic structure:
 - **Arms as a density wave** — two major log-spiral arms wound at a ~17°
   pitch. Only young stars (<3 Gyr) trace them tightly; old stars sit in the
   smooth disc — which is why real spiral arms look patchy and blue rather
-  than like painted swirls.
+  than like painted swirls. Dark dust lanes hug the inner edge of each arm.
+- **Differential rotation is real** — every frame, disc stars are advected
+  along a flat ~220 km/s rotation curve while the bar and the arm pattern
+  rotate rigidly at ~40 km/s/kpc. Material clumps therefore shear and wind
+  through the arms over Gyr — the density-wave semantics made visible — and
+  newborn stars flash into view where they ignite, so the star-formation
+  rate (including the merger starburst) can be watched as it happens.
 - **Star-formation history** — steady disc SFR, a merger-driven starburst
   around ~4.7 Gyr (the Milky Way / Andromeda encounter), then a long decline
   as the gas runs down. Newborn stars join the young, arm-tracing population.
@@ -127,12 +133,16 @@ that the *habitability landscape* has realistic structure:
 
 ## The biology-and-filter pipeline
 
-Each habitable world runs a state machine: **barren → life → intelligence →
-technology**, and the great filter acts at the last step.
+Each habitable world runs a state machine: **barren → life → oxygenated →
+intelligence → technology**, and the great filter acts at the last step.
 
 - **Abiogenesis needs settled worlds.** The life rate ramps in between 500 and
   1200 Myr of system age — no life on newborn systems, mirroring the Earth
   timeline (crust solidified, then life within a few hundred Myr).
+- **Oxygenation is a gate.** Minds are not a coin flip from simple life: a
+  living world must first oxidise its atmosphere — Earth took ~2 Gyr of
+  oxygenation before intelligence appeared — modelled as a separate rate step
+  between life and intelligence.
 - **Mass extinctions can revoke life.** A per-world hazard resets a living
   world to barren, the fossil-record logic that makes complex life rare even
   when simple life is common.

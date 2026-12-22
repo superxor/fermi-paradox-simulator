@@ -2,10 +2,10 @@
 // Kroupa IMF, exponential disc + 2 log-spiral arms + bulge,
 // radial metallicity gradient, Galactic Habitable Zone, red-dwarf penalty.
 import {
-  GALAXY_R, BARREN,
+  GALAXY_R, BARREN, omegaOf,
   DISC_SCALE_LY, BAR_LEN_LY, BAR_SIG_LY, BAR_FRAC, BAR_ANGLE,
   BULGE_FRAC, BULGE_SIG_LY, ARM_FRAC, ARM_SIG, armTheta,
-} from "./params.js?v=17";
+} from "./params.js?v=18";
 
 export const LY_PER_KPC = 3086.0;
 const IMF_M_MIN = 0.08, IMF_M_MAX = 120.0;
@@ -70,14 +70,14 @@ export function samplePosition(rng, young) {
   if (u < BULGE_FRAC) {
     const th = rng.range(0, 2 * Math.PI);
     const rr = Math.abs(rng.gauss(0, BULGE_SIG_LY));
-    return [rr * Math.cos(th), rr * Math.sin(th), rr];
+    return [rr * Math.cos(th), rr * Math.sin(th), rr, 1];
   }
   if (u < BULGE_FRAC + BAR_FRAC) {
     const bx = rng.range(-BAR_LEN_LY, BAR_LEN_LY);
     const by = rng.gauss(0, BAR_SIG_LY);
     const ca = Math.cos(BAR_ANGLE), sa = Math.sin(BAR_ANGLE);
     const x = bx * ca - by * sa, y = bx * sa + by * ca;
-    return [x, y, Math.hypot(x, y)];
+    return [x, y, Math.hypot(x, y), 1];
   }
   let r;
   do {
@@ -89,7 +89,7 @@ export function samplePosition(rng, young) {
   } else {
     theta = rng.range(0, 2 * Math.PI);
   }
-  return [r * Math.cos(theta), r * Math.sin(theta), r];
+  return [r * Math.cos(theta), r * Math.sin(theta), r, 0];
 }
 
 export function habitableCount(fpMean, planetF, rng) {
@@ -104,6 +104,11 @@ export class Star {
     this.idx = idx;
     this.name = "KX-" + String(idx).padStart(4, "0");
     this.x = x; this.y = y; this.r = r;
+    // dynamics: disc stars orbit on the rotation curve; frame=1 means the
+    // bar/bulge pattern frame (rotates at the pattern speed)
+    this.frame = 0;
+    this.theta0 = Math.atan2(y, x);
+    this.omega = omegaOf(r);
     this.mass = mass;
     this.age0 = age0;
     this.born_t = 0;
@@ -134,13 +139,15 @@ export function makeStar(idx, rng, age0, fpMean = 1.0) {
   const initial = age0 == null;
   if (initial) age0 = Math.min(10000 * Math.pow(rng.random(), 0.8), 10200);
   const young = age0 < 3000;   // young stars trace the arm density wave
-  const [x, y, r] = samplePosition(rng, young);
+  const [x, y, r, frame] = samplePosition(rng, young);
   if (initial) {
     // mild inside-out age bias, as in disc evolution
     age0 *= 1.0 + 0.25 * (1.0 - Math.min(r, GALAXY_R) / GALAXY_R) * rng.random();
   }
   const mass = sampleMass(rng);
-  return new Star(idx, x, y, r, mass, Math.min(age0, 10200), fpMean, rng);
+  const s = new Star(idx, x, y, r, mass, Math.min(age0, 10200), fpMean, rng);
+  s.frame = frame;
+  return s;
 }
 
 export function generateGalaxy(params, rng) {
