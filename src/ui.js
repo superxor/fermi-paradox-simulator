@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=22";
-import { T_END } from "./params.js?v=22";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=23";
+import { T_END } from "./params.js?v=23";
 
 export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
@@ -328,9 +328,8 @@ export class UI {
     this.el.status.className = "status " + cls;
 
     const rep = sim.observerReport();
-    const obs = sim.stars[sim.observer];
     this.el.obs1.textContent =
-      `observer ${obs.name} · civs ≤10 kpc: ${rep.n10k} · radio now: ${rep.signals} · N ≈ ${sim.nDrake.toFixed(0)}`;
+      `observer SOL · civs ≤10 kpc: ${rep.n10k} · radio now: ${rep.signals} · N ≈ ${sim.nDrake.toFixed(0)}`;
     this.el.obs2.textContent =
       `biosig ≤30 ly: ${rep.bio30} · IR ≤100 ly: ${rep.ir100} · laser ≤3 kpc: ${rep.laser3k}`;
 

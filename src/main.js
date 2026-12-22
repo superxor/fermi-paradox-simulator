@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=22";
-import { defaultParams, T_END } from "./params.js?v=22";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=22";
-import { UI, SLIDERS } from "./ui.js?v=22";
-import { View, SOLAR_SYSTEM } from "./render.js?v=22";
+import { Simulation } from "./sim.js?v=23";
+import { defaultParams, T_END } from "./params.js?v=23";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=23";
+import { UI, SLIDERS } from "./ui.js?v=23";
+import { View, SOLAR_SYSTEM } from "./render.js?v=23";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -129,15 +129,26 @@ function inspectorHTML(s) {
     "tech civ (home)", "sterilised"];
   const PCOL = ["i-dim", "i-life", "i-oxy", "i-intel", "i-tech", "i-bad"];
   const rows = [];
-  rows.push(`<div class="i-title">${s.name} — ${s.spec}-type star</div>`);
-  rows.push(`<div class="i-dim">age ${Math.round(s.ageAt(sim.time))} Myr · ` +
-    `main-sequence life ${Math.round(s.ms_life)} Myr</div>`);
-  rows.push(s.alive
-    ? `<div class="i-dim">status: main sequence</div>`
-    : `<div class="i-bad">status: dead remnant</div>`);
-  rows.push(`<div class="i-dim">habitable worlds: ${s.n_hab} · ` +
-    `[Fe/H] ${s.feh.toFixed(2)}</div>`);
-  if (s.idx === sim.observer) {
+  const isObserver = s.idx === sim.observer;
+  if (isObserver) {
+    // the observer is our Sun — show its real identity, not this run's
+    // random stellar parameters (catalog name / age / metallicity)
+    rows.push(`<div class="i-title">SOL — G2V star</div>`);
+    rows.push(`<div class="i-dim">age 4600 Myr · ` +
+      `main-sequence life 10000 Myr</div>`);
+    rows.push(`<div class="i-dim">status: main sequence</div>`);
+    rows.push(`<div class="i-dim">habitable worlds: 1 · [Fe/H] 0.00</div>`);
+  } else {
+    rows.push(`<div class="i-title">${s.name} — ${s.spec}-type star</div>`);
+    rows.push(`<div class="i-dim">age ${Math.round(s.ageAt(sim.time))} Myr · ` +
+      `main-sequence life ${Math.round(s.ms_life)} Myr</div>`);
+    rows.push(s.alive
+      ? `<div class="i-dim">status: main sequence</div>`
+      : `<div class="i-bad">status: dead remnant</div>`);
+    rows.push(`<div class="i-dim">habitable worlds: ${s.n_hab} · ` +
+      `[Fe/H] ${s.feh.toFixed(2)}</div>`);
+  }
+  if (isObserver) {
     // the observer is us — list the real Solar System, world by world
     SOLAR_SYSTEM.forEach(([name, au, col, size, note]) => {
       rows.push(`<div class="${name === "Earth" ? "i-oxy" : "i-dim"}">` +
@@ -263,7 +274,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=22", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=23", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {
