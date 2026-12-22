@@ -38,11 +38,11 @@ the great filter that ended it
 
 ![Star inspector over a quiet inclined galaxy](docs/screenshots/01-star-inspector.png)
 
-**Our own star system** — zoom deep on the Sun and it opens as a diagram:
-orbit rings, habitable-zone band, state-coloured planets, and Earth ringed
-and labelled
+**Our own star system** — zoom deep on the Sun and it opens as the *real*
+Solar System: eight named planets in true order, the habitable-zone band,
+and Earth ringed at 1 au
 
-![SOL system diagram with Earth label](docs/screenshots/02-sol-system.png)
+![The real Solar System, planets named, Earth ringed in the habitable zone](docs/screenshots/02-sol-system.png)
 
 **A living civ overlay** — an empire's chain-link web across its claimed
 stars, with the civ dossier open on its home world
@@ -196,10 +196,12 @@ intelligence → technology**, and the great filter acts at the last step.
   *detectable* civ count per value: a direct picture of which term of the
   Drake equation actually silences the sky.
 - **Star-system view** — zoom deep past a selected star and it opens as a
-  diagram: orbit rings, state-coloured planets, the habitable-zone band
-  (from L ≈ M^3.5), and a white ring marking Earth on the Sun's own system.
-  Galaxy-scale overlays (territory wash, chain links, radio bubbles) fade
-  out as you zoom in, so the diagram stays legible.
+  diagram: orbit rings, state-coloured planets, and the habitable-zone band
+  (from L ≈ M^3.5). The observer star is us, so its diagram is the *real*
+  Solar System — all eight planets in true order (radii compressed by √au so
+  Neptune still fits the stage), each one named, with Earth ringed inside the
+  habitable zone. Galaxy-scale overlays (territory wash, chain links, radio
+  bubbles) fade out as you zoom in, so the diagram stays legible.
 - **Observer "you are here"** — a pulsing ring and chip mark our star at
   R₀ = 8.2 kpc on the map, plus a scale bar in light-years that adapts to
   zoom. (No expanding light-horizon bubble: light crosses the 50 kly galaxy
@@ -241,7 +243,7 @@ against actual world states — is exact.
 | scroll / trackpad swipe | zoom at cursor |
 | `+` `−`, `[` `]`, `0` | zoom in / out / fit the galaxy |
 | click a star | map inspector panel (python-style): spectrum, age, planets, civ biography; planets orbit the star, state-coloured |
-| zoom deep on a selected star | star-system diagram: orbits, planets, habitable zone, Earth ringed on the Sun |
+| zoom deep on a selected star | star-system diagram: orbits, planets, habitable zone; the observer opens as the real Solar System, planets named, Earth ringed in the HZ |
 | `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
 | `orbits` button | real orbital motion on/off — shown at quarter speed; off freezes in place |
 | `space` | pause / resume |
