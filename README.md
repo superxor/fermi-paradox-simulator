@@ -29,34 +29,30 @@ Presets are *claims*, not difficulty levels:
 
 ## Gallery
 
-**Civilization in the overlay** — a living empire's chain-link web across its
-claimed stars, with the biography panel open on its home world
+Four features, one quiet galaxy: a sparse run in which life stays a handful of
+worlds, every frame inclined 47°.
 
-![Civ overlay: empire chain links and the civ dossier panel](docs/screenshots/01-civ-overlay.png)
+**Star selection + inspector** — click any star to open the map inspector; a
+K-type out in the disc tells a dead civ's whole story — founding, peak, and
+the great filter that ended it
 
-**Our own star system** — orbit rings, habitable-zone band, state-coloured
-planets, and Earth ringed on the Sun
+![Star inspector over a quiet inclined galaxy](docs/screenshots/01-star-inspector.png)
+
+**Our own star system** — zoom deep on the Sun and it opens as a diagram:
+orbit rings, habitable-zone band, state-coloured planets, and Earth ringed
+and labelled
 
 ![SOL system diagram with Earth label](docs/screenshots/02-sol-system.png)
 
-**Merger under tilt** — the satellite's core arriving at the galactic centre,
-T+4.6 Gyr, inclined 22°
+**A living civ overlay** — an empire's chain-link web across its claimed
+stars, with the civ dossier open on its home world
 
-![Merger at tilt](docs/screenshots/03-merger-tilt.png)
+![Civ overlay: empire chain links and the civ dossier panel](docs/screenshots/03-civ-overlay.png)
 
-**Photo mode** — letterbox, vignette, grade, every overlay hidden
+**Merger under tilt** — the satellite's starburst igniting at the galactic
+centre, T+4.7 Gyr, inclined 47°
 
-![Photo mode frame](docs/screenshots/04-photo-mode.png)
-
-**Sensitivity sweep + filter taxonomy** — which knob silences the sky (peak
-detectable civs vs civilisation lifetime), and which filter does the killing
-(early / late / host-star)
-
-![Sweep plot and taxonomy histogram](docs/screenshots/05-sweep-taxonomy.png)
-
-**Cinematic tour** — captions over a living empire at deep zoom
-
-![Tour caption over an empire](docs/screenshots/06-tour-caption.png)
+![Merger starburst at 47° tilt](docs/screenshots/04-merger-tilt.png)
 
 ---
 
