@@ -120,10 +120,14 @@ that the *habitability landscape* has realistic structure:
   rotate rigidly at ~40 km/s/kpc. Material clumps therefore shear and wind
   through the arms over Gyr — the density-wave semantics made visible — and
   newborn stars flash into view where they ignite, so the star-formation
-  rate (including the merger starburst) can be watched as it happens. The
-  motion is rendered at a quarter of the true angular rate so the drift
-  stays stately; the **orbits** toggle beside the zoom buttons freezes or
-  resumes real orbital motion.
+  rate (including the merger starburst) can be watched as it happens.
+- **Orbital motion is damped — and toggleable** — at survey time-warp rates
+  the true rotation would blur into churn, so the advection is rendered at
+  **a quarter of the true angular rate**: the shear and winding still play
+  out over the same Gyr, just stately. The **orbits** button beside the zoom
+  controls switches real orbital motion on (damped drift) or off (frozen —
+  the display clock halts in place rather than snapping stars back to their
+  birth positions, so toggling never jumps the galaxy).
 - **Star-formation history** — steady disc SFR, a merger-driven starburst
   around ~4.7 Gyr (the Milky Way / Andromeda encounter), then a long decline
   as the gas runs down. Newborn stars join the young, arm-tracing population.
@@ -243,7 +247,7 @@ against actual world states — is exact.
 | click a star | map inspector panel (python-style): spectrum, age, planets, civ biography; planets orbit the star, state-coloured |
 | zoom deep on a selected star | star-system diagram: orbits, planets, habitable zone, Earth ringed on the Sun |
 | `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
-| `orbits` button | real orbital motion on/off (rendered at quarter speed; off = frozen) |
+| `orbits` button | real orbital motion on/off — shown at quarter speed; off freezes in place |
 | `space` | pause / resume |
 | `1`–`7` | scenario presets |
 | hover a scenario | explanation card for that hypothesis (also on keyboard focus) |
