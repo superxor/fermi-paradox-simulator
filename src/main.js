@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=18";
-import { defaultParams, T_END } from "./params.js?v=18";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=18";
-import { UI, SLIDERS } from "./ui.js?v=18";
-import { View } from "./render.js?v=18";
+import { Simulation } from "./sim.js?v=19";
+import { defaultParams, T_END } from "./params.js?v=19";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=19";
+import { UI, SLIDERS } from "./ui.js?v=19";
+import { View } from "./render.js?v=19";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -97,7 +97,10 @@ zbar.id = "zoombar";
 zbar.innerHTML =
   '<button id="zin" title="zoom in">+</button>' +
   '<button id="zout" title="zoom out">&#8722;</button>' +
-  '<button id="zfit" title="fit the galaxy">fit</button>';
+  '<button id="zfit" title="fit the galaxy">fit</button>' +
+  '<button id="zorbits" class="active" title="real orbital motion: ' +
+  'on / off — stars ride the rotation curve, shown at quarter speed">' +
+  'orbits</button>';
 stage.appendChild(zbar);
 document.getElementById("zin").addEventListener("click",
   () => view.zoomAt(1.25, view.vw / 2, view.vh / 2));
@@ -105,6 +108,11 @@ document.getElementById("zout").addEventListener("click",
   () => view.zoomAt(1 / 1.25, view.vw / 2, view.vh / 2));
 document.getElementById("zfit").addEventListener("click", () => {
   view.camX = 0; view.camY = 0; view._fit();
+});
+const orbBtn = document.getElementById("zorbits");
+orbBtn.addEventListener("click", () => {
+  view.orbitsOn = !view.orbitsOn;
+  orbBtn.classList.toggle("active", view.orbitsOn);
 });
 const capEl = document.createElement("div");
 capEl.id = "caption";
@@ -247,7 +255,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=18", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=19", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {

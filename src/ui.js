@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=18";
-import { T_END } from "./params.js?v=18";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=19";
+import { T_END } from "./params.js?v=19";
 
 export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
@@ -20,7 +20,7 @@ export class UI {
     this.sim = sim;
     this.cb = cb;           // {preset, reset, reseed, play, speed, param, tour, mute}
     this.playing = true;
-    this.speedIdx = 1;
+    this.speedIdx = 0;   // calm default; the ×-buttons step up from here
     this._taxTick = 0;
     this.SPEEDS = [1, 4, 12, 36];
     this.activePreset = null;

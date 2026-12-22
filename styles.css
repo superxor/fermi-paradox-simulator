@@ -48,7 +48,7 @@ html, body {
 
 #zoombar { position: fixed; top: 10px; right: 392px; display: flex; gap: 6px; z-index: 5; }
 #zoombar button { width: 34px; height: 34px; padding: 0; font-size: 17px; line-height: 1; }
-#zoombar #zfit { width: auto; padding: 0 10px; font-size: 12px; }
+#zoombar #zfit, #zoombar #zorbits { width: auto; padding: 0 10px; font-size: 12px; }
 #caption {
   position: fixed; top: 12px; left: calc((100vw - 380px) / 2);
   transform: translateX(-50%); display: none; max-width: 70%;

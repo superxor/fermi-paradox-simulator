@@ -120,7 +120,10 @@ that the *habitability landscape* has realistic structure:
   rotate rigidly at ~40 km/s/kpc. Material clumps therefore shear and wind
   through the arms over Gyr — the density-wave semantics made visible — and
   newborn stars flash into view where they ignite, so the star-formation
-  rate (including the merger starburst) can be watched as it happens.
+  rate (including the merger starburst) can be watched as it happens. The
+  motion is rendered at a quarter of the true angular rate so the drift
+  stays stately; the **orbits** toggle beside the zoom buttons freezes or
+  resumes real orbital motion.
 - **Star-formation history** — steady disc SFR, a merger-driven starburst
   around ~4.7 Gyr (the Milky Way / Andromeda encounter), then a long decline
   as the gas runs down. Newborn stars join the young, arm-tracing population.
@@ -240,6 +243,7 @@ against actual world states — is exact.
 | click a star | map inspector panel (python-style): spectrum, age, planets, civ biography; planets orbit the star, state-coloured |
 | zoom deep on a selected star | star-system diagram: orbits, planets, habitable zone, Earth ringed on the Sun |
 | `+` `−` `fit` buttons | on-screen zoom controls, top-right of the map |
+| `orbits` button | real orbital motion on/off (rendered at quarter speed; off = frozen) |
 | `space` | pause / resume |
 | `1`–`7` | scenario presets |
 | hover a scenario | explanation card for that hypothesis (also on keyboard focus) |

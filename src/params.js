@@ -22,6 +22,10 @@ export const BARREN = 0, LIFE = 1, OXY = 2, INTEL = 3, TECH = 4, STERILE = 5;
 export const V_FLAT_LY = 733.9;   // flat rotation curve, ly/Myr (~220 km/s)
 export const R_ROT_LY = 4629.0;   // solid-body rise inside ~1.5 kpc
 export const OMEGA_P = 0.0409;    // bar / arm pattern speed, rad/Myr (~40 km/s/kpc)
+// display damping: rendered orbital motion runs at a fraction of the true
+// angular rate so the drift reads as stately rather than churn; the orbits
+// toggle in the zoom bar switches it between this and 0 (frozen)
+export const ORBIT_DAMP = 0.25;
 export function omegaOf(r) {
   return r < R_ROT_LY ? V_FLAT_LY / R_ROT_LY : V_FLAT_LY / r;
 }

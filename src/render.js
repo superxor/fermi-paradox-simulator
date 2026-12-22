@@ -6,10 +6,11 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=18";
+} from "../vendor/pixi.min.js?v=19";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
-} from "./params.js?v=18";
+  ORBIT_DAMP,
+} from "./params.js?v=19";
 
 const BG = 0x06060e;
 
@@ -80,19 +81,21 @@ function starAlpha(s) {
 }
 
 // Analytic galactic advection (render-side, costs the sim nothing):
-// disc stars ride the rotation curve, θ = θ0 + Ω(R)·t; stars born later
-// join the arm pattern at their birth phase, then drift through it at
-// Ω(R) − Ωp (density-wave semantics). Bar/bulge stars ride the rotating
-// pattern frame. Positions here are display-only; sim bookkeeping keeps
-// birth radii/angles.
-function displaced(s, t) {
+// T is the *display clock* — it advances at ORBIT_DAMP × sim time while
+// orbital motion is on and freezes when the toggle is off, so flipping the
+// toggle never snaps the galaxy. Disc stars orbit at Ω(R) from their
+// display birth time (dispB), joining the arm pattern where the pattern
+// stood when they ignited, then drifting through it at Ω(R) − Ωp
+// (density-wave semantics). Bar/bulge stars ride the rigid pattern frame.
+// Positions here are display-only; sim bookkeeping keeps birth radii/angles.
+function displaced(s, T) {
   if (s.frame) {
-    // bar/bulge: rigid pattern rotation from the star's own birth time
-    const a = OMEGA_P * (t - (s.born_t || 0));
+    // bar/bulge: rigid pattern rotation from the star's own display birth
+    const a = OMEGA_P * (T - s.dispB);
     const ca = Math.cos(a), sa = Math.sin(a);
     return [s.x * ca - s.y * sa, s.x * sa + s.y * ca];
   }
-  const th = s.theta0 + s.omega * t + s.born_t * (OMEGA_P - s.omega);
+  const th = s.theta0 + s.omega * (T - s.dispB) + OMEGA_P * s.dispB;
   return [s.r * Math.cos(th), s.r * Math.sin(th)];
 }
 
@@ -135,6 +138,10 @@ export class View {
     this.onSelect = null;
     this._pulse = 1;
     this.tilt = 0;   // radians; 0 = face-on top-down
+    // real orbital motion: on = damped advection, off = display clock frozen
+    this.orbitsOn = true;
+    this._advT = 0;      // display clock (advects at ORBIT_DAMP × sim time)
+    this._advSimT = 0;   // sim time the display clock last caught up to
     this._starSprites = [];
     this._colonySprites = [];
     this._ruinSprites = [];
@@ -282,7 +289,7 @@ export class View {
   _placeSun() {
     const obs = this.sim.stars[this.sim.observer];
     if (obs && this._sunRing) {
-      const p = displaced(obs, this.sim.time);
+      const p = displaced(obs, this._advT);
       this.place(this._sunRing, p[0], p[1]);
     }
   }
@@ -290,7 +297,7 @@ export class View {
   // display position of a star under analytic advection (for overlays/picking)
   dispOf(idx) {
     const s = this.sim.stars[idx];
-    return s ? displaced(s, this.sim.time) : [0, 0];
+    return s ? displaced(s, this._advT) : [0, 0];
   }
 
   worldToScreen(x, y) {
@@ -361,8 +368,11 @@ export class View {
   _syncDynamic(force, nowMs = 0) {
     const sim = this.sim;
     // a reset/reseed swaps the whole stellar population: rebuild the layer
+    // and rewind the display clock with it
     if (sim.gen !== this._genSeen) {
       this._genSeen = sim.gen;
+      this._advT = 0;
+      this._advSimT = sim.time;
       this._rebuildStars();
       this._placeSun();
     } else if (this._starSprites.length > sim.stars.length) {
@@ -376,6 +386,7 @@ export class View {
     if (this._starSprites.length < sim.stars.length) {
       for (let i = this._starSprites.length; i < sim.stars.length; i++) {
         const s = sim.stars[i];
+        s.dispB = this._advT;   // joins the pattern where it stands now
         const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
         sp.anchor.set(0.5);
         sp.position.set(s.x, s.y);
@@ -474,6 +485,11 @@ export class View {
     const dt = this._lastAdv === undefined
       ? 0 : Math.min(0.1, (nowMs - this._lastAdv) / 1000);
     this._lastAdv = nowMs;
+    // advance the display clock: damped real orbital motion while the
+    // toggle is on; frozen (positions hold) while it is off
+    if (this.orbitsOn) this._advT += (t - this._advSimT) * ORBIT_DAMP;
+    this._advSimT = t;
+    const T = this._advT;
 
     // stars ride the rotation curve; bar/bulge ride the pattern frame
     for (let i = 0; i < this._starSprites.length; i++) {
@@ -483,14 +499,14 @@ export class View {
         sp._lastAlive = s.alive;
         sp._aBase = starAlpha(s);
       }
-      const p = displaced(s, t);
+      const p = displaced(s, T);
       this.place(sp, p[0], p[1]);
       if (sp._halo) this.place(sp._halo, p[0], p[1]);
     }
     // HII knots and dust lanes trace the gas: they ride the rotating
     // density-wave pattern rigidly (that is what keeps the arms from
     // winding up — stars shear past them instead)
-    const pa = OMEGA_P * t;
+    const pa = OMEGA_P * T;
     for (const arr of [this._nebulaSprites, this._dustSprites]) {
       for (const sp of arr) {
         const th = sp._nth + pa;
@@ -501,7 +517,7 @@ export class View {
     const follow = (sp) => {
       const s = sim.stars[sp._star];
       if (!s) return;
-      const p = displaced(s, t);
+      const p = displaced(s, T);
       this.place(sp, p[0], p[1]);
     };
     for (const sp of this._terrSprites) follow(sp);
@@ -509,12 +525,12 @@ export class View {
     for (const [glow, core] of this._colonySprites) {
       const s = sim.stars[glow._star];
       if (!s) continue;
-      const p = displaced(s, t);
+      const p = displaced(s, T);
       this.place(glow, p[0], p[1]);
       this.place(core, p[0], p[1]);
     }
     this._placeSun();
-    this._sparkles(sim, t, dt);
+    this._sparkles(sim, T, dt);
   }
 
   // birth sparkles: each newly formed star flashes where it ignited, so the
@@ -567,7 +583,7 @@ export class View {
       const rLy = civ.age * C_LY_PER_MYR;
       if (rLy < 50) continue;
       const h = sim.stars[civ.home];
-      const hp = displaced(h, sim.time);
+      const hp = displaced(h, this._advT);
       const sp = new Sprite(this.texRing);
       sp.anchor.set(0.5);
       sp.tint = 0xbeD7ff;
@@ -590,7 +606,7 @@ export class View {
     const g = new Graphics();
     const col = civColor(s.civ);
     const lw = 1.5 / this.scale;
-    const dp = (st) => displaced(this.sim.stars[st], this.sim.time);
+    const dp = (st) => displaced(this.sim.stars[st], this._advT);
     let q = dp(civ.colonies[0]);
     const p0 = this.project(q[0], q[1]);
     g.moveTo(p0[0], p0[1]);
@@ -618,7 +634,7 @@ export class View {
     const COL = [0x8b93a6, 0x6effba, 0x4fd6a0, 0xffc460, 0x60cdff, 0x555a66];
     // barren, life, oxygenated, intel, tech, sterile
     const r0 = 26;
-    const sp0 = displaced(s, this.sim.time);
+    const sp0 = displaced(s, this._advT);
     s.planets.forEach((st, i) => {
       const ang = i * 2.1 + this.sim.time * 0.002;
       const r = (r0 + i * 7) / this.scale;
@@ -779,7 +795,7 @@ export class View {
     if (this.selected === null || this.scale < 0.05) return;
     const s = sim.stars[this.selected];
     if (!s) return;
-    const sp0 = displaced(s, sim.time);
+    const sp0 = displaced(s, this._advT);
     const [cx, cy] = this.worldToScreen(sp0[0], sp0[1]);
     const AU = 26;  // px per AU in the diagram
     const g = new Graphics();
@@ -858,7 +874,7 @@ export class View {
   pick(sx, sy) {
     const [wx, wy] = this.screenToWorld(sx, sy);
     let best = null, bd = 22 / this.scale;
-    const t = this.sim.time;
+    const t = this._advT;
     for (const s of this.sim.stars) {
       const p = displaced(s, t);
       const d = Math.hypot(p[0] - wx, p[1] - wy);
