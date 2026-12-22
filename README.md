@@ -13,7 +13,7 @@ sun-like star at ~8 kpc. That star is you.
 
 **Live:** https://superxor.github.io/fermi-paradox-simulator/
 
-![Fresh start at T+0: the Milky Way before anyone is watching — central bar, truncated exponential disc, young stars tracing the two-arm density wave, and our own star at R₀ = 8.2 kpc. No empires yet; the galaxy first, the paradox later.](screenshot.png)
+![Fresh start, inclined 45°: the Milky Way before anyone is watching — central bar, truncated exponential disc, young stars tracing the two-arm density wave, and our own star at R₀ = 8.2 kpc — rotating gently under damped real orbital motion. No empires yet; the galaxy first, the paradox later.](hero.gif)
 
 ## Seven hypotheses, one galaxy each
 
