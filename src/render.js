@@ -5,14 +5,30 @@
 // constant on-screen size; physical elements (nebulae, territory splats,
 // radio bubbles) live in world units and scale naturally.
 import {
-  Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=21";
+  Application, Container, Sprite, Texture, Graphics, Text,
+} from "../vendor/pixi.min.js?v=22";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
   ORBIT_DAMP,
-} from "./params.js?v=21";
+} from "./params.js?v=22";
 
 const BG = 0x06060e;
+
+// The observer star stands in for the Sun, so when it is selected the system
+// diagram draws the *real* Solar System: eight worlds in true order, Earth
+// inside the habitable zone, each one named. [name, semi-major axis (AU),
+// muted tint, dot radius (px), inspector note]. Orbital radii are compressed
+// by sqrt(au) so Neptune still fits the stage while the ordering stays true.
+export const SOLAR_SYSTEM = [
+  ["Mercury", 0.39, 0x9c8e80, 3.5, "barren, airless"],
+  ["Venus", 0.72, 0xd8c08a, 5.5, "barren, runaway greenhouse"],
+  ["Earth", 1.00, 0x6aa9d8, 5.5, "oxygenated · home"],
+  ["Mars", 1.52, 0xc46a45, 4.5, "barren, cold desert"],
+  ["Jupiter", 5.20, 0xcbb98f, 11, "gas giant"],
+  ["Saturn", 9.58, 0xdcc98a, 9, "gas giant with rings"],
+  ["Uranus", 19.20, 0xa8d4d6, 7, "ice giant"],
+  ["Neptune", 30.05, 0x6a8ac8, 7, "ice giant"],
+];
 
 // ---------------------------------------------------------------- textures
 function canvasTexture(size, draw) {
@@ -788,8 +804,10 @@ export class View {
 
   // ------------------------------------------------- star-system diagram
   // Past a zoom threshold, a selected star opens as a screen-space system
-  // diagram: orbit rings, state-coloured planets, habitable-zone band, and
-  // (for the observer star) Earth's orbit marked.
+  // diagram. Ordinary stars get the generic view — orbit rings with
+  // state-coloured planets and a mass-derived habitable-zone band. The
+  // observer star is us, so it instead draws the real Solar System (see
+  // _drawSolarSystem): eight named worlds in true order, Earth in the HZ.
   _updateSystem(sim) {
     const L = this._sysLayer;
     if (!L) return;
@@ -800,6 +818,10 @@ export class View {
     if (!s) return;
     const sp0 = displaced(s, this._advT);
     const [cx, cy] = this.worldToScreen(sp0[0], sp0[1]);
+    if (this.selected === sim.observer) {
+      this._drawSolarSystem(sim, L, cx, cy, s);
+      return;
+    }
     const AU = 26;  // px per AU in the diagram
     const g = new Graphics();
     // habitable zone band (conservative-to-wide, from L ~ M^3.5)
@@ -808,13 +830,6 @@ export class View {
     g.circle(cx, cy, (rN + rW) / 2).stroke({
       width: Math.max(2, rW - rN), color: 0x6effba, alpha: 0.10,
     });
-    // Earth: on the observer star, the first world that actually hosts
-    // life-and-up gets the white ring + label (recomputed every frame —
-    // the layer is rebuilt each frame, so one-shot flags would vanish)
-    const earthI = this.selected === sim.observer
-      ? s.planets.findIndex(st => st === 1 || st === 2 || st === 3
-        || st === 4)
-      : -1;
     s.planets.forEach((st, i) => {
       const R = 34 + i * 26;
       g.circle(cx, cy, R).stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
@@ -827,26 +842,71 @@ export class View {
       dot.width = dot.height = 7;
       dot.position.set(px, py);
       L.addChild(dot);
-      if (i === earthI) {
+    });
+    L.addChild(g);
+    this._drawStarCore(L, cx, cy, s);
+  }
+
+  // The observer's diagram is the real Solar System. Orbit radii are
+  // compressed by sqrt(au) so all eight worlds fit the stage while keeping
+  // their true order; Earth (1 au) lands inside the Sun's habitable-zone
+  // band, and every planet carries its name.
+  _drawSolarSystem(sim, L, cx, cy, s) {
+    const g = new Graphics();
+    const maxR = Math.min(this.vw, this.vh) / 2 - 70;
+    const k = maxR / Math.sqrt(SOLAR_SYSTEM[SOLAR_SYSTEM.length - 1][1]);
+    const rad = au => k * Math.sqrt(au);
+    // Sun's habitable zone (0.95–1.37 au), same conservative-to-wide band
+    const rN = rad(0.95), rW = rad(1.37);
+    g.circle(cx, cy, (rN + rW) / 2).stroke({
+      width: Math.max(2, rW - rN), color: 0x6effba, alpha: 0.12,
+    });
+    SOLAR_SYSTEM.forEach(([name, au, col, size], i) => {
+      const R = rad(au);
+      g.circle(cx, cy, R).stroke({ width: 1, color: 0xffffff, alpha: 0.20 });
+      const ang = i * 2.1 + sim.time * 0.002;
+      const px = cx + Math.cos(ang) * R, py = cy - Math.sin(ang) * R;
+      const dot = new Sprite(this.texDot1);
+      dot.anchor.set(0.5);
+      dot.tint = col;
+      dot.width = dot.height = size * 2;
+      dot.position.set(px, py);
+      L.addChild(dot);
+      if (name === "Earth") {
         const ring = new Sprite(this.texRing);
         ring.anchor.set(0.5);
         ring.tint = 0xffffff;
         ring.alpha = 0.9;
-        ring.width = ring.height = 14;
+        ring.width = ring.height = size * 2 + 9;
         ring.position.set(px, py);
         L.addChild(ring);
-        this._earthPos = [px, py];   // DOM label tracks this dot
       }
+      // name label pushed radially outward so neighbouring orbits stay clear
+      const ox = Math.cos(ang), oy = -Math.sin(ang);
+      const lab = new Text({
+        text: name,
+        style: {
+          fontSize: 11,
+          fill: name === "Earth" ? 0xbfe3ff : 0xc7cede,
+          fontFamily: "Menlo, Monaco, monospace",
+        },
+      });
+      lab.anchor.set(ox >= 0 ? 0 : 1, 0.5);
+      lab.position.set(px + ox * (size + 8), py + oy * (size + 8));
+      L.addChild(lab);
     });
+    L.addChild(g);
+    this._drawStarCore(L, cx, cy, s);
+  }
+
+  _drawStarCore(L, cx, cy, s) {
     const core = new Sprite(this.texGlow);
     core.anchor.set(0.5);
     core.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
     core.width = core.height = 18;
     core.alpha = 0.9;
     core.position.set(cx, cy);
-    L.addChild(g);
     L.addChild(core);
-    if (this.sim.time >= 10000) { /* survey complete banner handled in HUD */ }
   }
 
   // ----------------------------------------------------------------- input

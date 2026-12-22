@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=21";
-import { defaultParams, T_END } from "./params.js?v=21";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=21";
-import { UI, SLIDERS } from "./ui.js?v=21";
-import { View } from "./render.js?v=21";
+import { Simulation } from "./sim.js?v=22";
+import { defaultParams, T_END } from "./params.js?v=22";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=22";
+import { UI, SLIDERS } from "./ui.js?v=22";
+import { View, SOLAR_SYSTEM } from "./render.js?v=22";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -137,10 +137,18 @@ function inspectorHTML(s) {
     : `<div class="i-bad">status: dead remnant</div>`);
   rows.push(`<div class="i-dim">habitable worlds: ${s.n_hab} · ` +
     `[Fe/H] ${s.feh.toFixed(2)}</div>`);
-  s.planets.forEach((st, i) => {
-    rows.push(`<div class="${PCOL[st] || "i-dim"}">&nbsp;&nbsp;planet ` +
-      `${i + 1}: ${PLANET[st] || "?"}</div>`);
-  });
+  if (s.idx === sim.observer) {
+    // the observer is us — list the real Solar System, world by world
+    SOLAR_SYSTEM.forEach(([name, au, col, size, note]) => {
+      rows.push(`<div class="${name === "Earth" ? "i-oxy" : "i-dim"}">` +
+        `&nbsp;&nbsp;${name}: ${note}</div>`);
+    });
+  } else {
+    s.planets.forEach((st, i) => {
+      rows.push(`<div class="${PCOL[st] || "i-dim"}">&nbsp;&nbsp;planet ` +
+        `${i + 1}: ${PLANET[st] || "?"}</div>`);
+    });
+  }
   if (s.civ >= 0) {
     const c = sim.civs[s.civ];
     const role = c.home === s.idx ? "home world"
@@ -255,7 +263,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=21", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=22", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {
