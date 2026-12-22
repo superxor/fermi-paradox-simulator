@@ -15,6 +15,18 @@ sun-like star at ~8 kpc. That star is you.
 
 ![Fresh start at T+0: the Milky Way before anyone is watching — central bar, truncated exponential disc, young stars tracing the two-arm density wave, and our own star at R₀ = 8.2 kpc. No empires yet; the galaxy first, the paradox later.](screenshot.png)
 
+## Seven hypotheses, one galaxy each
+
+Presets are *claims*, not difficulty levels:
+
+1. **Baseline** — life plausible, civs rare and short-lived: the pessimistic median.
+2. **Optimist** — Drake at his most generous; the arms light up with empires, and the sky *still* tends to stay quiet.
+3. **Filter: Ahead** — minds common, civs die in a flash: a pure graveyard.
+4. **Filter: Behind** — life ignites readily, intelligence almost never evolves.
+5. **Dark Forest** — civs thrive but never expand or broadcast: everywhere, silent.
+6. **Rare Earth** — abiogenesis itself is the filter: nearly barren, rim to core.
+7. **Earth Analog** — calibrated to our own history (4.5 Gyr old, one tech civ by now): the question becomes *are we past the filter?*
+
 ## Gallery
 
 **Civilization in the overlay** — a living empire's chain-link web across its
@@ -152,18 +164,6 @@ technology**, and the great filter acts at the last step.
   mean lifetime, the quantity the whole exercise is about.
 - **Graphs:** alive / extinct / claimed / life-worlds curves over the survey —
   the demographic shape of the paradox (boom, filter, ruin fields).
-
-## Seven hypotheses, one galaxy each
-
-Presets are *claims*, not difficulty levels:
-
-1. **Baseline** — life plausible, civs rare and short-lived: the pessimistic median.
-2. **Optimist** — Drake at his most generous; the arms light up with empires, and the sky *still* tends to stay quiet.
-3. **Filter: Ahead** — minds common, civs die in a flash: a pure graveyard.
-4. **Filter: Behind** — life ignites readily, intelligence almost never evolves.
-5. **Dark Forest** — civs thrive but never expand or broadcast: everywhere, silent.
-6. **Rare Earth** — abiogenesis itself is the filter: nearly barren, rim to core.
-7. **Earth Analog** — calibrated to our own history (4.5 Gyr old, one tech civ by now): the question becomes *are we past the filter?*
 
 ## Cinematic & analysis tools
 
