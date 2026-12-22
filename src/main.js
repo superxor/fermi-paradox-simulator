@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=19";
-import { defaultParams, T_END } from "./params.js?v=19";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=19";
-import { UI, SLIDERS } from "./ui.js?v=19";
-import { View } from "./render.js?v=19";
+import { Simulation } from "./sim.js?v=21";
+import { defaultParams, T_END } from "./params.js?v=21";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=21";
+import { UI, SLIDERS } from "./ui.js?v=21";
+import { View } from "./render.js?v=21";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -255,7 +255,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=19", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=21", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {

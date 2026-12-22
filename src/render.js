@@ -6,11 +6,11 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics,
-} from "../vendor/pixi.min.js?v=19";
+} from "../vendor/pixi.min.js?v=21";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
   ORBIT_DAMP,
-} from "./params.js?v=19";
+} from "./params.js?v=21";
 
 const BG = 0x06060e;
 
@@ -104,7 +104,7 @@ const civColors = new Map();
 export function civColor(cid) {
   if (!civColors.has(cid)) {
     const hue = ((cid * 137.508) % 360) * 255 / 360;
-    // HSV(hue, 0.6, 1) -> rgb int
+    // saturated hue (HSV s=1, v=1) -> rgb int, then washed below
     const i = Math.floor(hue / 255 * 6) % 6;
     const f = hue / 255 * 6 - Math.floor(hue / 255 * 6);
     const q = 255 * (1 - f), t = 255 * f;
@@ -117,11 +117,12 @@ export function civColor(cid) {
       case 4: r = t; g = 0; b = 255; break;
       default: r = 255; g = 0; b = q; break;
     }
-    // desaturate toward white a bit (s=0.6, v=1)
-    const w = 255 * 0.4;
-    r = Math.round(r * 0.6 + w * 0.4);
-    g = Math.round(g * 0.6 + w * 0.4);
-    b = Math.round(b * 0.6 + w * 0.4);
+    // muted palette: wash the hue toward a soft off-white (60%) so empire
+    // colours read as elegant pastels rather than a neon rainbow
+    const w = 245 * 0.6;
+    r = Math.round(r * 0.4 + w * 0.6);
+    g = Math.round(g * 0.4 + w * 0.6);
+    b = Math.round(b * 0.4 + w * 0.6);
     civColors.set(cid, (r << 16) | (g << 8) | b);
   }
   return civColors.get(cid);
@@ -237,9 +238,10 @@ export class View {
       sp.anchor.set(0.5);
       sp.width = sp.height = rad * 2;
       const pink = rngN() < 0.5;
-      sp.tint = pink ? 0xff6e96 : 0x6e96ff;
+      // muted HII / dust tints (dusty rose + slate) instead of neon pink/blue
+      sp.tint = pink ? 0xc38496 : 0x8496c5;
       if (pink) sp.blendMode = "add";   // HII knots glow; blue dust does not
-      sp._aBase = pink ? 0.09 : 0.07;
+      sp._aBase = pink ? 0.08 : 0.06;
       sp._nr = r;
       sp._nth = theta;
       this.place(sp, x, y);
@@ -713,7 +715,8 @@ export class View {
       const w = (600 + rnd() * 1100) * 2;
       sp.width = sp.height = w;
       sp._w0 = w;
-      sp.tint = rnd() < 0.5 ? 0xff8fa3 : 0x8fa3ff;
+      // muted satellite tints (dusty rose + slate) to match the nebula palette
+      sp.tint = rnd() < 0.5 ? 0xc38496 : 0x8496c5;
       sp._ox = g() * 1700;
       sp._oy = g() * 1700;
       sp._ab0 = 0.07 + rnd() * 0.05;

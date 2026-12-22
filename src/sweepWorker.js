@@ -1,8 +1,8 @@
 // Sensitivity sweep: re-simulate the galaxy with one factor varied across
 // its range, off the main thread. Reports peak detectable-civ count per
 // value — the shape of "which knob silences the sky".
-import { Simulation } from "./sim.js?v=19";
-import { T_END, DT } from "./params.js?v=19";
+import { Simulation } from "./sim.js?v=21";
+import { T_END, DT } from "./params.js?v=21";
 
 self.onmessage = (e) => {
   const { knob, values, base, seed } = e.data;

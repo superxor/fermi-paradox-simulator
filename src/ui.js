@@ -1,7 +1,7 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=19";
-import { T_END } from "./params.js?v=19";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=21";
+import { T_END } from "./params.js?v=21";
 
 export const SLIDERS = [
   ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
