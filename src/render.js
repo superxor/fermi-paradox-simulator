@@ -6,11 +6,11 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics, Text,
-} from "../vendor/pixi.min.js?v=23";
+} from "../vendor/pixi.min.js?v=24";
 import {
   GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
   ORBIT_DAMP,
-} from "./params.js?v=23";
+} from "./params.js?v=24";
 
 const BG = 0x06060e;
 
@@ -812,7 +812,6 @@ export class View {
     const L = this._sysLayer;
     if (!L) return;
     L.removeChildren();
-    this._earthPos = null;
     if (this.selected === null || this.scale < 0.05) return;
     const s = sim.stars[this.selected];
     if (!s) return;

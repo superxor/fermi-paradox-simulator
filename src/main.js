@@ -1,9 +1,9 @@
 // Boot, input handling, main loop, cinematic tour, synth audio.
-import { Simulation } from "./sim.js?v=23";
-import { defaultParams, T_END } from "./params.js?v=23";
-import { applyPreset, PRESET_ORDER } from "./presets.js?v=23";
-import { UI, SLIDERS } from "./ui.js?v=23";
-import { View, SOLAR_SYSTEM } from "./render.js?v=23";
+import { Simulation } from "./sim.js?v=24";
+import { defaultParams, T_END } from "./params.js?v=24";
+import { applyPreset, PRESET_ORDER } from "./presets.js?v=24";
+import { UI, SLIDERS } from "./ui.js?v=24";
+import { View, SOLAR_SYSTEM } from "./render.js?v=24";
 
 // ------------------------------------------------------------ synth audio
 class Snd {
@@ -188,11 +188,6 @@ const youChip = document.createElement("div");
 youChip.id = "youare";
 youChip.textContent = "☉ SOL · ⊕ Earth — you are here";
 stage.appendChild(youChip);
-const earthLab = document.createElement("div");
-earthLab.id = "earthlab";
-earthLab.textContent = "⊕ Earth";
-earthLab.style.display = "none";
-stage.appendChild(earthLab);
 const sbar = document.createElement("div");
 sbar.id = "scalebar";
 sbar.innerHTML = '<div id="sbarline"></div><span id="sbarlab"></span>';
@@ -211,13 +206,6 @@ function updateOverlays() {
       youChip.style.left = Math.max(8, Math.min(ox + 14, view.vw - 150)) + "px";
       youChip.style.top = Math.max(8, Math.min(oy - 28, view.vh - 30)) + "px";
     }
-  }
-  // Earth label tracks the ringed planet in the system diagram
-  const ep = view._earthPos;
-  earthLab.style.display = ep ? "" : "none";
-  if (ep) {
-    earthLab.style.left = Math.min(ep[0] + 11, view.vw - 70) + "px";
-    earthLab.style.top = Math.max(6, ep[1] - 22) + "px";
   }
   // scale bar: pick a round 1/2/5×10^n light-year length near 140 px
   const raw = 140 / view.scale;
@@ -274,7 +262,7 @@ function runSweep(knob) {
   }
   if (!sweepWorker) {
     sweepWorker = new Worker(
-      new URL("./sweepWorker.js?v=23", import.meta.url), { type: "module" });
+      new URL("./sweepWorker.js?v=24", import.meta.url), { type: "module" });
     sweepWorker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") {
@@ -309,8 +297,10 @@ function captionFor(s) {
         `${c.colonies.length} colonies (peak ${c.peak_size})`
       : `tour · civ #${c.id} — extinct · ${c.cause}`;
   } else {
-    capEl.textContent = `tour · ${s.name} — ${s.spec}-type · ` +
-      `${Math.round(s.ageAt(sim.time))} Myr` +
+    const title = s.idx === sim.observer
+      ? "SOL — G2V star · age 4600 Myr"
+      : `${s.name} — ${s.spec}-type · ${Math.round(s.ageAt(sim.time))} Myr`;
+    capEl.textContent = `tour · ${title}` +
       (s.ruin ? " · ruin of a dead empire" : s.colony ? " · colony world" : "");
   }
   capEl.className = "show";
@@ -326,7 +316,9 @@ stage.addEventListener("wheel", e => {
 // pointer (capture would retarget pointerup away from the button, killing
 // its click event)
 function onOverlay(e) {
-  return !!(e.target.closest && e.target.closest("#zoombar, #caption"));
+  return !!(e.target.closest && e.target.closest(
+    "#zoombar, #caption, #shoot, #inspector"
+  ));
 }
 
 stage.addEventListener("pointerdown", e => {
