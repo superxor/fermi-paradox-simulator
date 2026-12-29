@@ -2,18 +2,19 @@
 // Kroupa IMF, exponential disc + 2 log-spiral arms + bulge,
 // radial metallicity gradient, Galactic Habitable Zone, red-dwarf penalty.
 import {
-  GALAXY_R, BARREN, omegaOf,
+  GALAXY_R, BARREN, STERILE, omegaOf,
   DISC_SCALE_LY, BAR_LEN_LY, BAR_SIG_LY, BAR_FRAC, BAR_ANGLE,
-  BULGE_FRAC, BULGE_SIG_LY, ARM_FRAC, ARM_SIG, armTheta,
-} from "./params.js?v=24";
+  BULGE_FRAC, BULGE_SIG_LY, ARM_FRAC, ARM_SIG, ARM_R0_LY, armTheta,
+} from "./params.js?v=25";
 
 export const LY_PER_KPC = 3086.0;
+export const M_DWARF_MAX_MASS = 0.45;
 const IMF_M_MIN = 0.08, IMF_M_MAX = 120.0;
 
 export const SPECTRAL = [
   [16.0, "O", [155, 176, 255]],
-  [8.0, "B", [170, 191, 255]],
-  [2.1, "A", [202, 215, 255]],
+  [2.1, "B", [170, 191, 255]],
+  [1.4, "A", [202, 215, 255]],
   [1.04, "F", [248, 247, 255]],
   [0.8, "G", [255, 244, 234]],
   [0.45, "K", [255, 210, 161]],
@@ -27,7 +28,10 @@ export function spectralOf(mass) {
   return ["M", SPECTRAL[SPECTRAL.length - 1][2]];
 }
 
-// ---- Kroupa (2001) IMF, inverse CDF per segment ----
+// ---- Stellar Kroupa (2001) IMF, inverse CDF per segment ----
+// Brown dwarfs below 0.08 Msun are excluded. The first segment has
+// alpha = 1.3 (0.08–0.5 Msun), and the second has alpha = 2.3
+// (0.5–120 Msun), with continuity at the 0.5 Msun break.
 const K1_A = Math.pow(IMF_M_MIN, -0.3);
 const SEG1_N = (K1_A - Math.pow(0.5, -0.3)) / 0.3;
 const SEG2_N = 0.5 * (Math.pow(0.5, -1.3) - Math.pow(IMF_M_MAX, -1.3)) / 1.3;
@@ -46,19 +50,31 @@ export function sampleMass(rng) {
 }
 
 // ---- environment factors ----
-export function metallicity(r, age0, rng) {
+export function metallicity(r, age0, rng, birthTime = 0) {
   const rKpc = r / LY_PER_KPC;
-  const feh = -0.07 * (rKpc - 8.0) - 0.12 * (age0 / 10000.0) + rng.gauss(0, 0.08);
+  // Initial stars have born_t=0 and age0 measured backwards from the survey
+  // epoch.  A star formed during the survey instead has age0=0 and a positive
+  // birthTime; using (birthTime-age0) keeps both cases on one formation-time
+  // chemical-evolution curve.  In particular, later births are not all given
+  // the same age-zero metallicity.
+  const formationTime = birthTime - age0;
+  const feh = -0.07 * (rKpc - 8.0) + 0.12 * (formationTime / 10000.0) +
+    rng.gauss(0, 0.08);
   return Math.min(Math.max(feh, -1.2), 0.4);
 }
 export function metalFactor(feh) {
   return Math.min(Math.max(Math.pow(10, 0.7 * feh), 0.15), 1.6);
 }
 export function ghzFactor(r) {
-  return Math.min(Math.max((r - 6000) / 12000, 0.30), 1.0);
+  // r is light-years; the documented GHZ annulus is specified in kpc.
+  // Suppress the core inside ~6 kpc, then reach full habitability by the
+  // solar circle (~8 kpc).  The metal-poor outer rim is handled separately
+  // by metallicity(), rather than by making the solar circle faint again.
+  const rKpc = r / LY_PER_KPC;
+  return Math.min(Math.max((rKpc - 6.0) / 2.0, 0.30), 1.0);
 }
 export function mdwarfFactor(mass) {
-  return mass < 0.55 ? 0.5 : 1.0;
+  return mass < M_DWARF_MAX_MASS ? 0.5 : 1.0;
 }
 
 // ---- disc geometry: Milky Way structure ----
@@ -81,10 +97,18 @@ export function samplePosition(rng, young) {
   }
   let r;
   do {
-    r = -DISC_SCALE_LY * Math.log(rng.random());
+    // A 2D exponential surface density has p(r) ∝ r exp(-r/h), i.e. a
+    // Gamma(shape=2, scale=h) radial distribution. The sum of two
+    // exponential variates samples that distribution; rejection truncates it.
+    // log1p(-u) is safe for the RNG's possible exact zero and avoids an
+    // infinite variate; u is always strictly below one.
+    r = -DISC_SCALE_LY * (Math.log1p(-rng.random()) + Math.log1p(-rng.random()));
   } while (r > GALAXY_R);
   let theta;
-  if (young && rng.random() < ARM_FRAC) {
+  // armTheta is detached at ARM_R0.  Do not evaluate its clamped inner
+  // branch for disc stars: that would pile every inner young star onto two
+  // artificial radial spokes instead of a smooth inner disc.
+  if (young && r >= ARM_R0_LY && rng.random() < ARM_FRAC) {
     theta = armTheta(r, rng.int(2)) + rng.gauss(0, ARM_SIG);
   } else {
     theta = rng.range(0, 2 * Math.PI);
@@ -93,14 +117,22 @@ export function samplePosition(rng, young) {
 }
 
 export function habitableCount(fpMean, planetF, rng) {
-  const lam = fpMean * planetF;
-  let n = Math.floor(lam) + (rng.random() < lam - Math.floor(lam) ? 1 : 0);
-  if (n > 0 && n < 3 && rng.random() < 0.22) n += 1;
-  return Math.min(n, 3);
+  // fp is an effective f_p × n_e: the mean number of habitable worlds per
+  // star before environmental scaling. A Poisson draw gives both zero-planet
+  // systems and multiple-planet systems without a deterministic floor.
+  const lambda = Math.max(0, fpMean * planetF);
+  if (lambda === 0) return 0;
+  const limit = Math.exp(-lambda);
+  let k = 0, p = 1;
+  do {
+    k++;
+    p *= rng.random();
+  } while (p > limit);
+  return k - 1;
 }
 
 export class Star {
-  constructor(idx, x, y, r, mass, age0, fpMean, rng) {
+  constructor(idx, x, y, r, mass, age0, fpMean, rng, birthTime = 0) {
     this.idx = idx;
     this.name = "KX-" + String(idx).padStart(4, "0");
     this.x = x; this.y = y; this.r = r;
@@ -111,7 +143,7 @@ export class Star {
     this.omega = omegaOf(r);
     this.mass = mass;
     this.age0 = age0;
-    this.born_t = 0;
+    this.born_t = birthTime;
     // display-clock birth time (renderer-owned; advection units, not Myr)
     this.dispB = 0;
     const [cls, col] = spectralOf(mass);
@@ -119,15 +151,15 @@ export class Star {
     this.spec_color = col;
     this.bright = rng.range(0.7, 1.3);
     this.ms_life = Math.min(100000, Math.max(15, 10000 * Math.pow(mass, -2.5)));
-    const feh = metallicity(r, age0, rng);
+    const feh = metallicity(r, age0, rng, birthTime);
     const pf = metalFactor(feh);
     this.feh = feh;
     this.planet_factor = pf;
     this.life_factor = Math.min(Math.max(
       ghzFactor(r) * mdwarfFactor(mass) * Math.pow(pf, 0.5), 0.05), 1.5);
     this.n_hab = habitableCount(fpMean, pf, rng);
-    this.planets = new Array(this.n_hab).fill(BARREN);
     this.alive = age0 < this.ms_life;
+    this.planets = new Array(this.n_hab).fill(this.alive ? BARREN : STERILE);
     this.civ = -1;
     this.colony = false;
     this.ruin = false;
@@ -137,7 +169,7 @@ export class Star {
   }
 }
 
-export function makeStar(idx, rng, age0, fpMean = 1.0) {
+export function makeStar(idx, rng, age0, fpMean = 1.0, birthTime = 0) {
   const initial = age0 == null;
   if (initial) age0 = Math.min(10000 * Math.pow(rng.random(), 0.8), 10200);
   const young = age0 < 3000;   // young stars trace the arm density wave
@@ -147,7 +179,8 @@ export function makeStar(idx, rng, age0, fpMean = 1.0) {
     age0 *= 1.0 + 0.25 * (1.0 - Math.min(r, GALAXY_R) / GALAXY_R) * rng.random();
   }
   const mass = sampleMass(rng);
-  const s = new Star(idx, x, y, r, mass, Math.min(age0, 10200), fpMean, rng);
+  const s = new Star(idx, x, y, r, mass, Math.min(age0, 10200), fpMean, rng,
+    birthTime);
   s.frame = frame;
   return s;
 }

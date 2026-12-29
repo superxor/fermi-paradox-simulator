@@ -6,11 +6,11 @@
 // radio bubbles) live in world units and scale naturally.
 import {
   Application, Container, Sprite, Texture, Graphics, Text,
-} from "../vendor/pixi.min.js?v=24";
+} from "../vendor/pixi.min.js?v=25";
 import {
-  GALAXY_R, C_LY_PER_MYR, radioWindow, armTheta, MERGER_T, OMEGA_P, ARM_TAN,
+  GALAXY_R, C_LY_PER_MYR, armTheta, MERGER_T, OMEGA_P, ARM_TAN, ARM_R0_LY,
   ORBIT_DAMP,
-} from "./params.js?v=24";
+} from "./params.js?v=25";
 
 const BG = 0x06060e;
 
@@ -106,11 +106,16 @@ function starAlpha(s) {
 // Positions here are display-only; sim bookkeeping keeps birth radii/angles.
 function displaced(s, T) {
   if (s.frame) {
-    // bar/bulge: rigid pattern rotation from the star's own display birth
-    const a = OMEGA_P * (T - s.dispB);
+    // Bar/bulge coordinates are pattern-frame coordinates at display epoch
+    // zero.  Using the global pattern angle also places late-born stars on
+    // the pattern where they ignite, rather than leaving them behind it.
+    const a = OMEGA_P * T;
     const ca = Math.cos(a), sa = Math.sin(a);
     return [s.x * ca - s.y * sa, s.x * sa + s.y * ca];
   }
+  // theta0 is the birth angle in the arm/pattern frame.  The pattern offset
+  // places a newborn on the arm where it ignited; afterwards the star shears
+  // through the pattern at Omega(R) - Omega_p.
   const th = s.theta0 + s.omega * (T - s.dispB) + OMEGA_P * s.dispB;
   return [s.r * Math.cos(th), s.r * Math.sin(th)];
 }
@@ -247,7 +252,11 @@ export class View {
     for (let i = 0; i < 240; i++) {
       const r = 4000 + rngN() * (GALAXY_R - 4000);
       const arm = rngN() < 0.5 ? 0 : 1;
-      const theta = armTheta(r, arm) + gauss() * 0.12;
+      // Match the stellar disc: inside the arm detachment radius, use a smooth
+      // angular distribution rather than armTheta's clamped inner sentinel.
+      const theta = r < ARM_R0_LY
+        ? rngN() * 2 * Math.PI
+        : armTheta(r, arm) + gauss() * 0.12;
       const x = r * Math.cos(theta), y = r * Math.sin(theta);
       const rad = 900 + rngN() * 1700;
       const sp = new Sprite(this.texBlob);
@@ -278,8 +287,9 @@ export class View {
       // align the long axis with the local log-spiral tangent so the splats
       // read as a lane hugging the arm, not a row of horizontal smudges
       const m = ARM_TAN;
-      sp.rotation = Math.atan2(Math.sin(theta) + m * Math.cos(theta),
-                               Math.cos(theta) - m * Math.sin(theta));
+      // For r = r0 exp(theta * tan(p)), the tangent is theta + atan2(1, tan(p)).
+      sp._tangent = Math.atan2(1, m);
+      sp.rotation = theta + sp._tangent;
       sp.tint = 0x4a4a58;
       sp.alpha = 0.55;
       sp.blendMode = "multiply";
@@ -324,33 +334,36 @@ export class View {
             this.vh / 2 - (p[1] - this.camY) * this.scale];
   }
 
+  _makeStarSprite(s, i) {
+    const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
+    sp.anchor.set(0.5);
+    sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
+    sp._aBase = starAlpha(s);
+    sp._lastAlive = s.alive;
+    sp._star = i;
+    sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
+    sp.width = sp.height = sp._px / this.scale;
+    // bloom halo on the massive young stars that light the arms
+    if (s.mass >= 8) {
+      const h = new Sprite(this.texGlow);
+      h.anchor.set(0.5);
+      h.tint = sp.tint;
+      h.alpha = 0.16;
+      h.blendMode = "add";
+      h._px = sp._px * 6;
+      h.width = h.height = h._px / this.scale;
+      this.starLayer.addChild(h);
+      sp._halo = h;
+    }
+    this.starLayer.addChild(sp);
+    this._starSprites.push(sp);
+    return sp;
+  }
+
   _rebuildStars() {
     this.starLayer.removeChildren();
     this._starSprites = [];
-    this.sim.stars.forEach((s, i) => {
-      const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
-      sp.anchor.set(0.5);
-      sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-      sp._aBase = starAlpha(s);
-      sp._lastAlive = s.alive;
-      sp._star = i;
-      sp._px = s.mass >= 2.5 ? 5 : 3;   // desired on-screen diameter
-      sp.width = sp.height = sp._px / this.scale;
-      // bloom halo on the massive young stars that light the arms
-      if (s.mass >= 8) {
-        const h = new Sprite(this.texGlow);
-        h.anchor.set(0.5);
-        h.tint = sp.tint;
-        h.alpha = 0.16;
-        h.blendMode = "add";
-        h._px = sp._px * 6;
-        h.width = h.height = h._px / this.scale;
-        this.starLayer.addChild(h);
-        sp._halo = h;
-      }
-      this.starLayer.addChild(sp);
-      this._starSprites.push(sp);
-    });
+    this.sim.stars.forEach((s, i) => this._makeStarSprite(s, i));
   }
 
   _fit() {
@@ -392,6 +405,10 @@ export class View {
       this._advT = 0;
       this._advSimT = sim.time;
       this._rebuildStars();
+      // A reset replaces the stellar population.  Old flashes must not remain
+      // visible, and the new initial population must not sparkle as newborns.
+      for (const sp of this._sparks) sp.visible = false;
+      this._sparkSeen = sim.stars.length;
       this._placeSun();
     } else if (this._starSprites.length > sim.stars.length) {
       // shrink protection (e.g. reset after star formation added sprites)
@@ -405,17 +422,9 @@ export class View {
       for (let i = this._starSprites.length; i < sim.stars.length; i++) {
         const s = sim.stars[i];
         s.dispB = this._advT;   // joins the pattern where it stands now
-        const sp = new Sprite(s.mass >= 2.5 ? this.texDot2 : this.texDot1);
-        sp.anchor.set(0.5);
+        const sp = this._makeStarSprite(s, i);
         sp.position.set(s.x, s.y);
-        sp.tint = (s.spec_color[0] << 16) | (s.spec_color[1] << 8) | s.spec_color[2];
-        sp._aBase = starAlpha(s);
-        sp._lastAlive = s.alive;
-        sp._star = i;
-        sp._px = s.mass >= 2.5 ? 5 : 3;
-        sp.width = sp.height = sp._px / this.scale;
-        this.starLayer.addChild(sp);
-        this._starSprites.push(sp);
+        if (sp._halo) sp._halo.position.set(s.x, s.y);
       }
     }
 
@@ -491,7 +500,10 @@ export class View {
   }
 
   _sig() {
-    return this.sim.nClaimed + ":" + this.sim.nRuins;
+    // Ownership transitions can preserve claimed + ruins (colony -> ruin or
+    // ruin -> colony), so the revision—not just the two counters—is required.
+    // Include the generation so a reset cannot reuse stale territory sprites.
+    return `${this.sim.gen}:${this.sim.territoryRev}`;
   }
 
   // ------------------------------------------------------- analytic advection
@@ -528,6 +540,7 @@ export class View {
     for (const arr of [this._nebulaSprites, this._dustSprites]) {
       for (const sp of arr) {
         const th = sp._nth + pa;
+        if (sp._tangent !== undefined) sp.rotation = th + sp._tangent;
         this.place(sp, sp._nr * Math.cos(th), sp._nr * Math.sin(th));
       }
     }
@@ -594,22 +607,32 @@ export class View {
     const sim = this.sim;
     this.bubbleLayer.removeChildren();
     this._bubbles = [];
-    if (sim.params.fc <= 0) return;
-    const win = radioWindow(sim.params);
-    for (const civ of sim.civs) {
-      if (!civ.alive || civ.age > win) continue;
-      const rLy = civ.age * C_LY_PER_MYR;
-      if (rLy < 50) continue;
-      const h = sim.stars[civ.home];
+    const now = sim.time;
+    const addRing = (h, radius, alpha) => {
+      if (radius < 50 || radius > GALAXY_R * 1.5) return;
       const hp = displaced(h, this._advT);
       const sp = new Sprite(this.texRing);
       sp.anchor.set(0.5);
-      sp.tint = 0xbeD7ff;
-      sp._aBase = 0.35;
-      sp.width = sp.height = rLy * 2;
+      sp.tint = 0xbed7ff;
+      sp._aBase = alpha;
+      sp.width = sp.height = radius * 2;
       this.place(sp, hp[0], hp[1]);
       this.bubbleLayer.addChild(sp);
       this._bubbles.push(sp);
+    };
+    for (const civ of sim.civs) {
+      const h = sim.stars[civ.home];
+      if (!h || !Array.isArray(civ.emissions)) continue;
+      // An emission interval becomes a shell: its leading edge keeps expanding
+      // after extinction, and its trailing edge marks the end of broadcast.
+      // This is deliberately driven by the same ledger as detectableCount().
+      for (const [start, end] of civ.emissions) {
+        if (now < start) continue;
+        addRing(h, (now - start) * C_LY_PER_MYR, 0.28);
+        if (now > end) {
+          addRing(h, (now - end) * C_LY_PER_MYR, 0.16);
+        }
+      }
     }
   }
 

@@ -25,7 +25,7 @@ Presets are *claims*, not difficulty levels:
 4. **Filter: Behind** — life ignites readily, intelligence almost never evolves.
 5. **Dark Forest** — civs thrive but never expand or broadcast: everywhere, silent.
 6. **Rare Earth** — abiogenesis itself is the filter: nearly barren, rim to core.
-7. **Earth Analog** — calibrated to our own history (4.5 Gyr old, one tech civ by now): the question becomes *are we past the filter?*
+7. **Earth Analog** — our oxygenated Earth with high subsequent evolutionary rates: the question becomes *are we past the filter?*
 
 ## Gallery
 
@@ -58,51 +58,53 @@ centre, T+4.7 Gyr, inclined 47°
 
 ## The Drake equation, as a simulation
 
-The Drake equation estimates the number N of detectable civilizations in the
-galaxy. Every term has a direct counterpart in the engine:
+The Drake equation estimates the number N of civilizations in the galaxy;
+with an observability term, it can also estimate how many are detectable.
+Every population term has a direct counterpart in the engine:
 
 | Drake term | Meaning | In the simulator |
 |---|---|---|
 | R★ | star formation rate | ongoing star formation during the survey (trickle model) + initial stellar population |
-| f_p | fraction of stars with planets | `f_p` knob: habitable worlds per star |
-| n_e | habitable planets per system | planet count per star, scaled by metallicity (core-accretion logic) |
+| f_p × n_e | effective habitable-world yield | `f_p` knob: mean habitable worlds per star before environmental scaling, Poisson sampled and scaled by metallicity |
 | f_l | life appears | `f_l` knob: abiogenesis rate on settled worlds |
-| f_i | intelligence evolves | `f_i` knob: life → minds rate |
+| f_i | intelligence evolves | `f_i` knob: oxygenated life → minds rate |
 | f_q | technology arises | `f_q` knob: minds → radio-civilisation rate |
-| L | civilisation lifetime | `L` knob: the **great filter**, a per-civ hazard rate |
+| L | base great-filter timescale | `L` knob: sets the base hazard `1/L`, with an additional early-life hazard; it is not a fixed lifetime |
 
 plus two terms the classical equation hides: an **expansion** term
 (colony-ship speed `v_c`, colonisation success `p_col`, expansion drive
-`f_c`) and an **observability** term (a civ is only *detectable* while its
-radio bubble — `c × civ-age` during its leakage phase — has reached the
-observer). That last term is where the paradox lives: a galaxy can be full of
-life and still sound empty, because light has to travel.
+`f_c`) and an **observability** term (a civ is only *detectable* when an
+emission from its leakage phase has reached the observer). That last term is
+where the paradox lives: a galaxy can be full of life and still sound empty,
+because light has to travel.
 
 ## What the galaxy model gets right
 
 The stellar backdrop is not decoration; it is built from real ingredients so
 that the *habitability landscape* has realistic structure:
 
-- **Kroupa (2001) initial mass function** — a two-segment power law
-  (slope −0.3 below 0.5 M☉, −1.3 above). Stars are drawn from it star by
-  star, which is why red dwarfs dominate the disc and bright blue giants are
-  rare, short-lived scenery.
-- **Main-sequence lifetimes τ ∝ M^−2.5** — every star is scheduled to die
-  within the survey horizon. Massive stars sterilise their worlds early;
-  red dwarfs outlive the survey. A civilization's lifespan is therefore
-  *capped by its host star*, exactly as in reality.
+- **Stellar Kroupa (2001) initial mass function** — a two-segment stellar
+  power law (slope −1.3 for 0.08–0.5 M☉ and −2.3 for 0.5–120 M☉), with
+  continuity at 0.5 M☉. Brown dwarfs below 0.08 M☉ are excluded. Stars are
+  drawn star by star, so red dwarfs dominate and bright giants are rare.
+- **Main-sequence lifetimes τ ∝ M^−2.5** — a rough solar-type scaling, with
+  numerical clamps at the ends of the mass range. Massive stars sterilise
+  their worlds early; red dwarfs outlive the survey. A civilization's
+  lifespan is therefore capped by its host star.
 - **Chemical evolution** — a radial metallicity gradient (≈ −0.07 dex/kpc,
-  solar circle at 8 kpc) combined with an age–metallicity relation: old stars
-  are metal-poor, young disc stars metal-rich. Metallicity drives planet
-  occurrence (∝ 10^0.7·[Fe/H], the core-accretion expectation), so planets
-  cluster where the galaxy is chemically mature.
+  solar circle at 8 kpc) combined with a formation-time age–metallicity
+  relation: old stars are metal-poor, young disc stars metal-rich, and later
+  births inherit more enriched gas. Metallicity drives planet occurrence
+  (∝ 10^0.7·[Fe/H], the core-accretion expectation), so planets cluster where
+  the galaxy is chemically mature.
 - **The Galactic Habitable Zone** (Gonzalez, Wright and co-authors) — the
   core is suppressed (supernova/GRB irradiation, stellar crowding) inside
-  ~6 kpc, the metal-poor rim is penalised outside, and an annulus in between
-  wins. Habitability is a *ring*, not a uniform field.
+  ~6 kpc, while the radial metallicity gradient penalizes the metal-poor
+  rim. The combined habitability factor favors an annulus rather than a
+  uniform field.
 - **Red-dwarf penalty** — flare activity and tidal locking halve the habitability
-  factor for M dwarfs, reflecting current astrobiological debate rather than
-  settling it.
+  factor below 0.45 M☉ (the M-dwarf class), reflecting current astrobiological
+  debate rather than settling it.
 - **Milky Way structure** — a boxy/peanut bulge (~3 % of stars), a central
   bar (~4 kpc half-length, ~10 % of stars), and an exponential disc with a
   ~3.4 kpc scale length truncated at the visible rim (~16 kpc). The observer
@@ -130,9 +132,9 @@ that the *habitability landscape* has realistic structure:
 - **Luminosity-weighted rendering** — faint M/K dwarfs are drawn dimmer so
   massive young stars dominate the picture, the way they do in real images
   of spiral galaxies.
-- **Time** — stars are born across the survey with ages sampled from a disc
-  age distribution, so young systems with unsettled planets keep entering the
-  pool while old ones die.
+- **Time** — initial stars have ages sampled from a disc age distribution;
+  later births start at age zero with formation-time metallicity, so young
+  systems with unsettled planets keep entering the pool while old ones die.
 
 ## The biology-and-filter pipeline
 
@@ -146,35 +148,51 @@ intelligence → technology**, and the great filter acts at the last step.
   living world must first oxidise its atmosphere — Earth took ~2 Gyr of
   oxygenation before intelligence appeared — modelled as a separate rate step
   between life and intelligence.
-- **Mass extinctions can revoke life.** A per-world hazard resets a living
-  world to barren, the fossil-record logic that makes complex life rare even
-  when simple life is common.
-- **The great filter is a hazard rate.** Every civ carries a per-Myr death
-  rate 1/L — *plus* an early "suicide window": the hazard is 4× elevated for
-  the first ~50 Myr, encoding the hypothesis that civilizations are most
-  fragile in their youth (self-destruction, runaway engineering, or simply
-  arriving at technology before they survive it).
-- **Expansion is physical.** Colony ships crawl at `v_c × c` in waves from a
-  budget of parent colonies; a civ's reach is `v_c × c × age`, capped at the
-  galactic scale. Abandoned worlds become ruins that living neighbours can
-  reclaim; dead stars take their colonies with them.
+- **Mass extinctions can revoke life.** A per-world hazard resets simple or
+  oxygenated life to barren, the fossil-record logic that makes complex life
+  rare even when simple life is common; the reset world is requeued for
+  abiogenesis.
+- **The great filter is a hazard rate.** Every civ carries a base per-Myr
+  death rate `1/L`, plus an early "suicide window": the hazard starts at 4×
+  and decays exponentially over ~50 Myr. This encodes the hypothesis that
+  civilizations are most fragile in their youth (self-destruction, runaway
+  engineering, or simply arriving at technology before they survive it).
+  The step uses the integrated hazard, `1 − exp(−∫λ dt)`, rather than treating
+  a large rate timestep as a probability.
+- **Expansion is physical.** Colony ships travel at `v_c × c` in waves from a
+  rotating budget of parent colonies. Each colony's reach is `v_c × c` times
+  its own time since formation, and its launch point is that colony—not the
+  civilization's home star. Abandoned worlds become ruins that living
+  neighbours can reclaim; dead stars take their colonies with them.
 - **Detectability is retarded by light speed.** A civ broadcasts during a
-  leakage window (a small fraction of its lifetime — our ~century of radio is
-  the analogue). The observer only hears a civ whose bubble has *already
-  arrived*: `civ-age ≥ distance/c`. This is the whole point of the dashboard.
+  leakage window fixed at founding. The simulator records the actual emission
+  intervals, clips them to the civ's lifetime, and shifts them by
+  `distance/c`. Signals emitted before extinction can still arrive afterward,
+  and switching off the broadcast drive does not erase emissions already in
+  flight. Arrival endpoints are evaluated between 0.1 Myr state steps so a
+  short signal is not missed by the timestep or by the sensitivity sweep.
 
 ## Reading the dashboard
 
 - **SKY:** the paradox line. `empty` → `silent — N civ(s) out there` →
   `1 signal(s) detected` → `graveyard`. Most runs visit all four.
 - **Observer strips:** what our sun-like observer at ~8 kpc would actually
-  measure, in four bands — **radio** (leakage arrivals, light-time gated),
-  **biosignatures** (≤30 ly), **waste-heat IR** (≤100 ly), **laser** (≤3 kpc,
-  within the leakage window) — next to the real SETI null results, which are
-  all zero. When the simulator's sky goes quiet while its stats say "thousands
-  of civs", that is not a bug; that is the Fermi paradox.
-- **N ≈ …:** the Drake product estimated *in situ*: recent civ birth rate ×
-  mean lifetime, the quantity the whole exercise is about.
+  measure externally, in four bands — **radio** (leakage arrivals, light-time
+  gated), **biosignatures** (≤30 ly, using the world state at emission time),
+  **waste-heat IR** (≤100 ly, retarded by light travel), **laser** (≤3 kpc,
+  using the same emission ledger). Sol's own civilization and Earth's own
+  biosignature stay in the global demographics but are excluded from these
+  external measurements, next to the real SETI null results, which are all
+  zero. When the simulator's sky goes quiet while its stats say
+  "thousands of civs", that is not a bug; that is the Fermi paradox.
+- **N ≈ …:** a survival-weighted *ensemble* estimate conditional on realized
+  civilization birth times. For each birth it integrates the historical
+  great-filter hazard, including the early window, and removes the contribution
+  after host-star death. It is not the realized **Alive** counter, which also
+  conditions on the simulated extinction outcomes; nor is it a fixed 1000 Myr
+  rate denominator or an assumption that `L` is a guaranteed lifetime. The
+  observer-specific radio count is reported separately as **Signals / radio
+  now**, so the population estimate is not confused with detectability.
 - **Graphs:** alive / extinct / claimed / life-worlds curves over the survey —
   the demographic shape of the paradox (boom, filter, ruin fields).
 
@@ -209,7 +227,7 @@ intelligence → technology**, and the great filter acts at the last step.
   full — the per-civ radio bubbles already carry the light-travel story.)
 - **Filter taxonomy** — a histogram of *which* filter did the killing in the
   current run: early self-destruction (suicide window), late great filter,
-  or host-star death. The cause class is tagged in both engines.
+  or host-star death. The cause class is tagged in the simulation.
 
 ## An honest account of accuracy
 
@@ -226,14 +244,18 @@ terms actually silence the sky, and how differently seven defensible
 hypotheses behave under identical galaxy physics. Treat any single run as one
 Monte-Carlo realization of an unmeasured parameter space.
 
-**Model limits:** 2-D face-on projection (no orbital dynamics, no N-body
-gravitational dynamics, no satellite galaxies); a single galactic chemical
-evolution curve rather than per-star enrichment; star formation as a trickle
-rather than a resolved Kennicutt–S law; "civilization" as a single point of
-origin per world. The Python companion adds Monte-Carlo ensembles with
-parameter uncertainty; the invariant test suite (shared by both
-implementations) guarantees the bookkeeping you see on screen — counters
-against actual world states — is exact.
+**Model limits:** the display uses analytic 2-D advection rather than N-body
+gravitational dynamics, and the merger is a schematic star-formation event.
+Interaction calculations (expansion, distances and light travel) use fixed
+birth coordinates; display advection is not fed back into those calculations.
+The simulation uses a 0.1 Myr state timestep. Biological and civic state
+transitions remain timestep-resolved; emission intervals are clipped to those
+transitions, and signal arrival endpoints are evaluated analytically between
+steps so sub-step signals are retained in peak statistics. There is one
+galactic chemical-evolution curve rather than per-star enrichment, star
+formation is a trickle rather than a resolved Kennicutt–S law, and
+"civilization" is a single point of origin per world. This is an illustrative
+Monte-Carlo model, not a validated predictor of the real sky.
 
 ## Controls
 

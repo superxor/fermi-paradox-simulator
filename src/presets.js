@@ -32,7 +32,7 @@ export const PRESETS = {
   },
   earth_analog: {
     label: "Earth Analog",
-    desc: "Calibrated to our history: are we past the filter?",
+    desc: "Our oxygenated Earth with high subsequent evolutionary rates: are we past the filter?",
     p: { fp: 1.0, fl: 1.00, fi: 0.30, fq: 1.00, L_myr: 100.0, fc: 1.0, vc: 0.005, pcol: 0.40 },
   },
 };

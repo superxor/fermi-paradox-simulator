@@ -1,14 +1,14 @@
 // DOM HUD — status, observer bands, stats, presets, factor sliders,
 // playback, event feed, and the population graph (2D canvas).
-import { PRESETS, PRESET_ORDER } from "./presets.js?v=24";
-import { T_END } from "./params.js?v=24";
+import { PRESETS, PRESET_ORDER } from "./presets.js?v=25";
+import { T_END } from "./params.js?v=25";
 
 export const SLIDERS = [
-  ["fp", "Habitable worlds per star", 0, 3, false, v => v.toFixed(1)],
+  ["fp", "Mean habitable worlds/star", 0, 3, false, v => v.toFixed(1)],
   ["fl", "Life ignites", 0, 1, false, v => v.toFixed(2)],
   ["fi", "Intelligence evolves", 0, 1, false, v => v.toFixed(2)],
   ["fq", "Technology arises", 0, 1, false, v => v.toFixed(2)],
-  ["L_myr", "Civilisation lifetime", 0.01, 2000, true,
+  ["L_myr", "Great-filter timescale", 0.01, 2000, true,
     v => (v < 10 ? v.toFixed(2) : v.toFixed(0)) + " Myr"],
   ["fc", "Expansion drive", 0, 1, false, v => v.toFixed(2)],
   ["vc", "Colony ship speed", 1e-4, 0.05, true, v => v.toFixed(4) + " c"],
@@ -318,26 +318,31 @@ export class UI {
 
     const det = sim.detectableCount();
     const alive = sim.aliveCount();
+    // The sky line is observer-specific; global demographic counters below
+    // still include Sol's own civilization.
+    const external = sim.civs.filter(c => c.home !== sim.observer);
+    const externalAlive = external.reduce((n, c) => n + (c.alive ? 1 : 0), 0);
+    const externalDead = external.length - externalAlive;
     let status, cls;
     if (t >= T_END) { status = "Survey complete"; cls = "dim"; }
     else if (det > 0) { status = `SKY: ${det} signal(s) detected`; cls = "good"; }
-    else if (alive > 0) { status = `SKY: silent — ${alive} civ(s) out there`; cls = "warn"; }
-    else if (sim.nEmerged > 0) { status = `SKY: graveyard — ${sim.nDead} civs extinct`; cls = "bad"; }
+    else if (externalAlive > 0) { status = `SKY: silent — ${externalAlive} civ(s) out there`; cls = "warn"; }
+    else if (externalDead > 0) { status = `SKY: graveyard — ${externalDead} civs extinct`; cls = "bad"; }
     else { status = "SKY: empty"; cls = "dim"; }
     this.el.status.textContent = status;
     this.el.status.className = "status " + cls;
 
     const rep = sim.observerReport();
     this.el.obs1.textContent =
-      `observer SOL · civs ≤10 kpc: ${rep.n10k} · radio now: ${rep.signals} · N ≈ ${sim.nDrake.toFixed(0)}`;
+      `observer SOL · civs ≤10 kpc: ${rep.n10k} · radio now: ${rep.signals} · N ≈ ${sim.nDrake.toFixed(0)} ensemble`;
     this.el.obs2.textContent =
-      `biosig ≤30 ly: ${rep.bio30} · IR ≤100 ly: ${rep.ir100} · laser ≤3 kpc: ${rep.laser3k}`;
+      `external biosig ≤30 ly: ${rep.bio30} · IR ≤100 ly: ${rep.ir100} · laser ≤3 kpc: ${rep.laser3k}`;
 
     const cells = [
       ["Alive", alive, "c-alive"], ["Extinct", sim.nDead, "c-dead"],
       ["Emerged", sim.nEmerged, ""], ["Ruins", sim.nRuins, ""],
       ["Life worlds", sim.nLife, "c-life"], ["Intelligent", sim.nIntel, "c-intel"],
-      ["Claimed", `${sim.nClaimed}/${sim.params.star_count}`, "c-claim"],
+      ["Claimed", `${sim.nClaimed}/${sim.nStarsAlive ?? sim.stars.length}`, "c-claim"],
       ["Signals", det, "c-acc"],
     ];
     this.el.stats.innerHTML = cells.map(([k, v, c]) =>
